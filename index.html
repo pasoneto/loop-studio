@@ -138,6 +138,18 @@
   .scale button { background: #fff; color: var(--text); border: 1px solid var(--line); min-width: 40px; font-size: 13px; }
   .scale button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
   .scale-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; max-width: 360px; }
+  .item { padding: 11px 0; border-top: 1px solid var(--line); }
+  .item > p { margin: 0 0 7px; font-size: 14px; }
+  .item .scale { margin-top: 0; }
+  .anchors { font-size: 11px; color: var(--muted); margin: 10px 0 0; }
+  .dv { padding: 13px 0; border-top: 1px solid var(--line); }
+  .dv > p { margin: 0 0 8px; font-size: 14px; }
+  input[type=range].vas { width: 100%; max-width: 440px; display: block; }
+  .vas-ends { display: flex; justify-content: space-between; font-size: 11px;
+              color: var(--muted); margin-top: 3px; max-width: 440px; }
+  .vas-val { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--navy);
+             font-size: 12px; min-width: 30px; display: inline-block; }
+  .untouched .vas { opacity: .55; }
 
   #footer { display: flex; width: 100%; justify-content: center; background: var(--navy);
             margin-top: auto; padding: 6px; color: #fff; }
@@ -189,20 +201,25 @@
 
   <section id="rating">
     <h2>How satisfied are you with what you made?</h2>
-    <p class="sub">Answer, and you move on to listening to the other compositions.</p>
     <div class="scale" id="scale"></div>
     <div class="scale-ends"><span>Not at all satisfied</span><span>Extremely satisfied</span></div>
+
+    <p class="anchors">Now say how far you agree with each statement about the loop you
+      just made. <b>1 = strongly disagree, 5 = strongly agree.</b></p>
+    <div id="own-items"></div>
+
+    <div class="rowbtns"><button id="own-next" disabled>Continue</button></div>
   </section>
 
   <section id="others">
     <h2>Compositions by other people</h2>
-    <p class="sub">Listen to each loop, then say how much you like it. You cannot go back.</p>
+    <p class="sub">Listen to each loop, then answer the five questions. Move every slider
+      before continuing — you cannot go back.</p>
     <div id="piece-head">
       <button id="piece-play" class="navy">Play</button>
       <span class="pill navy" id="piece-count">1 of 11</span>
     </div>
-    <div class="scale" id="scale-other"></div>
-    <div class="scale-ends"><span>Not at all</span><span>Like it a lot</span></div>
+    <div id="piece-dvs"></div>
     <div class="rowbtns"><button id="piece-next" disabled>Next</button></div>
   </section>
 
@@ -1134,8 +1151,8 @@ $("tempo").addEventListener("change", e => log("tempo_change", { value: +e.targe
 
 /* ---- rating phases ---- */
 
-function buildScale(el, onPick) {
-  for (let i = 1; i <= 7; i++) {
+function buildScale(el, onPick, max) {
+  for (let i = 1; i <= (max || 7); i++) {
     const b = document.createElement("button");
     b.textContent = i; b.setAttribute("aria-pressed", "false");
     b.addEventListener("click", () => {
@@ -1147,16 +1164,103 @@ function buildScale(el, onPick) {
   }
 }
 
-function clearScale(el) {
-  [...el.children].forEach(x => x.setAttribute("aria-pressed", "false"));
+/* ---- what the two phases ask ----
+
+   Own loop: the seven constructs from Swarbrick & Saarikallio (2026), on their
+   5-point scale from "strongly disagree" to "strongly agree". The items are theirs
+   verbatim wherever the paper prints them — agency, authenticity, creativity and
+   connectedness — and written from their descriptions where it only describes them
+   — evaluation, engagement and emotions — with "song" read as "loop". Two of their
+   items are left out because they presuppose an AI collaborator and so cannot be
+   put to anyone in the Solo condition: "the AI helped me achieve what I envisioned"
+   from evaluation, and "I felt connected to my AI co-creator" from connectedness.
+   Their agency scale reached only alpha = .59; it is kept as it stands so this
+   study can speak to the same measure rather than a cousin of it.
+
+   Other people's loops: the five ratings from Ansani et al. (2025), four of which
+   came from Shank et al. (2023), each on a 100-point visual analogue scale. */
+
+const OWN_ITEMS = [
+  ["evaluation",    "This loop is of good quality"],
+  ["evaluation",    "The sounds in this loop work well together"],
+  ["evaluation",    "I am happy with this loop"],
+  ["evaluation",    "I am impressed with this loop"],
+  ["engagement",    "Making this loop was invigorating"],
+  ["engagement",    "Making this loop was engaging"],
+  ["engagement",    "I was immersed while listening back to it"],
+  ["emotions",      "I expressed myself through this loop"],
+  ["emotions",      "This loop communicates the emotions I intended"],
+  ["emotions",      "This loop evokes emotions in me"],
+  ["agency",        "My input shaped the loop"],
+  ["agency",        "I had control over the outcome of the loop"],
+  ["agency",        "I feel I am the primary creator of this loop"],
+  ["authenticity",  "This loop represents my authentic self"],
+  ["authenticity",  "Creating this loop felt like authentic self-expression"],
+  ["authenticity",  "I would be proud to present this loop as my own work"],
+  ["creativity",    "I feel that I contributed creatively to the loop"],
+  ["creativity",    "I was able to express myself creatively through composing this loop"],
+  ["creativity",    "The process of creating this loop inspired my creativity"],
+  ["connectedness", "I felt connected to the loop"],
+  ["connectedness", "If I played this loop for others, they would feel connected to me"],
+  ["connectedness", "I would share this loop with friends or family"]
+];
+
+const PIECE_DVS = [
+  { id: "liking",     q: "How much did you like what you just heard?",
+    lo: "dislike a great deal", hi: "like a great deal" },
+  { id: "quality",    q: "How well do you think this loop was put together?",
+    lo: "not well at all", hi: "very well" },
+  { id: "valence",    q: "The emotions evoked by this loop are",
+    lo: "very negative", mid: "no emotions", hi: "very positive" },
+  { id: "arousal",    q: "Did you find this loop more relaxing or more stimulating?",
+    lo: "very relaxing", hi: "very stimulating" },
+  { id: "engagement", q: "How engaging did you find it?",
+    lo: "not engaging at all", hi: "very engaging" }
+];
+
+/* phase 1: the loop they just made */
+
+let ownOrder = [], ownValues = Object.create(null);
+
+function refreshOwnNext() {
+  const answered = Object.keys(ownValues).length;
+  $("own-next").disabled = !(state.ratedOwn && answered === OWN_ITEMS.length);
 }
 
-/* phase 1: rate your own, then move straight on */
-buildScale($("scale"), v => {
-  if (state.ratedOwn) return;
+function buildOwnItems() {
+  const host = $("own-items");
+  /* items are presented in a per-participant order so that a construct's items are
+     not read as a block, which flatters internal consistency. Seeded from the id,
+     and written into the log, so the order is reconstructable. */
+  ownOrder = shuffled(OWN_ITEMS, rngFrom(state.pid + ":items"));
+  ownOrder.forEach(function (it, idx) {
+    const wrap = document.createElement("div"); wrap.className = "item";
+    const q = document.createElement("p"); q.textContent = it[1];
+    const sc = document.createElement("div"); sc.className = "scale";
+    wrap.append(q, sc);
+    host.appendChild(wrap);
+    buildScale(sc, function (v) {
+      ownValues[it[1]] = v;
+      log("rating_own_item", { construct: it[0], item: it[1], position: idx, value: v });
+      refreshOwnNext();
+    }, 5);
+  });
+}
+
+buildScale($("scale"), function (v) {
   state.ratedOwn = true;
   log("satisfaction_own", { value: v });
-  setTimeout(startOthers, 450);     // let the press register before the view changes
+  refreshOwnNext();
+});
+
+$("own-next").addEventListener("click", function () {
+  if ($("own-next").disabled) return;
+  log("rating_own", {
+    items: ownOrder.map(function (it, i) {
+      return { construct: it[0], item: it[1], position: i, value: ownValues[it[1]] };
+    })
+  });
+  startOthers();
 });
 
 /* phase 2: rate what is already in the library, in an order drawn per participant.
@@ -1188,7 +1292,50 @@ function shuffled(list, rnd) {
 }
 
 let order = LIBRARY.slice();
-let pieceIdx = 0, pieceRating = null;
+let pieceIdx = 0, pieceVals = Object.create(null);
+
+function buildPieceDvs() {
+  const host = $("piece-dvs");
+  for (const dv of PIECE_DVS) {
+    const wrap = document.createElement("div");
+    wrap.className = "dv untouched"; wrap.id = "dv-" + dv.id;
+
+    const q = document.createElement("p"); q.textContent = dv.q + " ";
+    const val = document.createElement("span"); val.className = "vas-val"; val.textContent = "—";
+    q.appendChild(val);
+
+    const inp = document.createElement("input");
+    inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = "50";
+    inp.className = "vas"; inp.id = "vas-" + dv.id;
+
+    const ends = document.createElement("div"); ends.className = "vas-ends";
+    for (const side of [dv.lo, dv.mid || "", dv.hi]) {
+      const sp = document.createElement("span"); sp.textContent = side; ends.appendChild(sp);
+    }
+
+    /* the slider starts in the middle, which is also a legitimate answer, so a piece
+       is only finished once every one of the five has actually been moved */
+    inp.addEventListener("input", function () {
+      wrap.classList.remove("untouched");
+      val.textContent = inp.value;
+      pieceVals[dv.id] = +inp.value;
+      $("piece-next").disabled = Object.keys(pieceVals).length < PIECE_DVS.length;
+    });
+
+    wrap.append(q, inp, ends);
+    host.appendChild(wrap);
+  }
+}
+
+function resetPieceDvs() {
+  pieceVals = Object.create(null);
+  for (const dv of PIECE_DVS) {
+    $("vas-" + dv.id).value = 50;
+    const wrap = $("dv-" + dv.id);
+    wrap.classList.add("untouched");
+    wrap.querySelector(".vas-val").textContent = "—";
+  }
+}
 
 function startOthers() {
   if (state.playing) stop();
@@ -1205,8 +1352,7 @@ function startOthers() {
 function loadPiece(i) {
   if (state.playing) stop();
   pieceIdx = i;
-  pieceRating = null;
-  clearScale($("scale-other"));
+  resetPieceDvs();
   $("piece-next").disabled = true;
   $("piece-next").textContent = (i === order.length - 1) ? "Finish" : "Next";
   $("piece-count").textContent = (i + 1) + " of " + order.length;
@@ -1214,19 +1360,16 @@ function loadPiece(i) {
   log("piece_shown", { piece: order[i].id, index: i });
 }
 
-buildScale($("scale-other"), v => {
-  pieceRating = v;
-  $("piece-next").disabled = false;
-});
-
 $("piece-play").addEventListener("click", () => {
   if (state.playing) stop();
   else start(order[pieceIdx], $("piece-play"));
 });
 
 $("piece-next").addEventListener("click", () => {
-  if (pieceRating === null) return;
-  log("satisfaction_other", { piece: order[pieceIdx].id, index: pieceIdx, value: pieceRating });
+  if (Object.keys(pieceVals).length < PIECE_DVS.length) return;
+  log("rating_other", {
+    piece: order[pieceIdx].id, index: pieceIdx, ratings: Object.assign({}, pieceVals)
+  });
   if (pieceIdx < order.length - 1) {
     loadPiece(pieceIdx + 1);
   } else {
@@ -1236,6 +1379,9 @@ $("piece-next").addEventListener("click", () => {
     log("rating_phase_end", {});
   }
 });
+
+buildOwnItems();
+buildPieceDvs();
 
 $("finish").addEventListener("click", () => {
   if (state.finished) return;
