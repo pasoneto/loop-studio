@@ -121,15 +121,10 @@
   #playhead::before { content: ""; position: absolute; top: 0; bottom: 0; left: -8px; right: -8px; }
 
   /* ---- session card ---- */
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 24px; }
-  .field { display: flex; flex-direction: column; gap: 5px; }
-  .field label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
-  .field .val { font-size: 13px; color: var(--text); }
   .pill { display: inline-block; padding: 3px 9px; border-radius: 10px; font-size: 11px; font-weight: 700;
           letter-spacing: .04em; background: #fff0e6; color: var(--accent-text); border: 1px solid #ffd6b8; }
   .pill.navy { background: #e6ecf3; color: var(--navy); border-color: #c8d4e2; }
   .rowbtns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
-  #logcount { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .prize { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--accent);
            background: #fff8f3; color: var(--text); font-size: 13px; border-radius: 0 8px 8px 0; }
 
@@ -183,37 +178,10 @@
   </section>
 
   <section>
-    <h2>Session</h2>
-    <p class="sub">Condition settings and the interaction log for this participant.</p>
-    <div class="grid2">
-      <div class="field">
-        <label for="cond">Condition</label>
-        <select id="cond">
-          <option value="solo">Solo — no AI suggestions</option>
-          <option value="low">AI-low — 1 track</option>
-          <option value="high">AI-high — all 4 tracks</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Suggestions available on</label>
-        <div class="val" id="aitracks">&mdash;</div>
-      </div>
-      <div class="field">
-        <label>Suggestion bank</label>
-        <div class="val">10 patterns per track, fixed order</div>
-      </div>
-      <div class="field">
-        <label>Participant</label>
-        <div class="val" id="pid">&mdash;</div>
-      </div>
-    </div>
-
     <p class="prize">The composition rated best by an independent panel wins a €50 gift card.</p>
 
     <div class="rowbtns">
       <button id="finish">Finish composition</button>
-      <button id="copylog" class="navy">Copy log</button>
-      <span id="logcount">0 events</span>
     </div>
   </section>
 
@@ -239,6 +207,7 @@
   <section id="thanks">
     <h2>That is everything</h2>
     <p class="sub">Your composition and your ratings are recorded. You can close the page.</p>
+    <div class="rowbtns"><button id="copylog" class="navy">Copy log</button></div>
   </section>
 
 </main>
@@ -514,7 +483,6 @@ for (const [s, lane] of DEFAULT_DRUMS) state.notes.drums[lane][s] = 1;
 
 function log(type, detail) {
   state.log.push(Object.assign({ t: Math.round(performance.now() - state.t0), type: type }, detail || {}));
-  $("logcount").textContent = state.log.length + (state.log.length === 1 ? " event" : " events");
 }
 
 /* ===================== audio ===================== */
@@ -981,7 +949,6 @@ function suggest(tr) {
     const a = state.notes[tr.id]; a.fill(-1);
     for (const [s, d] of pick.notes) a[s] = d;
   }
-  $("hint-" + tr.id).textContent = "suggestion " + pick.id;
   log("ai_suggest", { track: tr.id, pattern: pick.id, nth: state.bankPos[tr.id] });
   paintTrack(tr);
 }
@@ -1013,9 +980,6 @@ function applyCondition(c) {
     $("hint-" + tr.id).style.visibility = "visible";
     $("clr-" + tr.id).disabled = state.finished;
   }
-  $("aitracks").innerHTML = avail.length
-    ? avail.map(id => '<span class="pill">' + TRACKS.find(t => t.id === id).name + "</span>").join(" ")
-    : '<span class="pill navy">None</span>';
   log("condition_set", { condition: c, ai_tracks: avail.slice() });
 }
 
@@ -1033,14 +997,10 @@ window.addEventListener("resize", renderHead);
 
 const params = new URLSearchParams(location.search);
 state.pid = params.get("pid") || ("p-" + Math.random().toString(36).slice(2, 8));
-$("pid").textContent = state.pid;
 
 const c0 = params.get("cond");
 if (c0 && CONDITIONS[c0]) state.cond = c0;
-$("cond").value = state.cond;
 applyCondition(state.cond);
-
-$("cond").addEventListener("change", e => applyCondition(e.target.value));
 
 $("play").addEventListener("click", () => state.playing ? stop() : start());
 
