@@ -10,9 +10,7 @@ action is logged, and the session ends with a two-stage rating phase: the
 participant's own piece first, then a randomised set of existing pieces.
 
 No build step, no dependencies — one self-contained `index.html` using the Web
-Audio API, plus about 900 KB of instrument samples under `assets/sounds`
-(see [its NOTICE](assets/sounds/NOTICE.md) for sources and licences). If those
-cannot be fetched, the page falls back to synthesised voices and says so.
+Audio API.
 
 ## Conditions
 
