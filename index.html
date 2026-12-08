@@ -63,6 +63,7 @@
   #transport { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
   .ctl { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
   .ctl b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 58px; }
+  #sndstat { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   #pos { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--navy); min-width: 42px; }
 
   /* ---- track rack ---- */
@@ -166,6 +167,7 @@
       <button id="play" class="navy">Play</button>
       <div class="ctl"><label for="tempo">Tempo</label><input type="range" id="tempo" min="60" max="160" step="1" value="96"><b id="bpm">96 BPM</b></div>
       <div class="ctl">Bar <span id="pos">1.1</span></div>
+      <span id="sndstat">loading sounds…</span>
     </div>
   </section>
 
@@ -487,18 +489,140 @@ function log(type, detail) {
 
 /* ===================== audio ===================== */
 
-let ac = null, master = null;
+/* Sampled instruments, with the synthesised voices further down kept as a fallback
+   so a failed or blocked download never silences a session.
+     pitched  FluidR3_GM via gleitz/midi-js-soundfonts (MIT)
+     drums    Google web-audio-samples kits via Tonejs/audio (Apache-2.0)
+   Only the eight scale degrees each track can reach were taken, trimmed to 1.8 s
+   and level-matched per instrument, so the whole set is well under a megabyte. */
 
-function audio() {
+const SOUNDS = "assets/sounds/";
+const DRUM_LANES = ["kick", "snare", "hat"];
+const buffers = Object.create(null);
+let sampled = false;
+
+let ac = null, master = null, busPitched = null, busDrums = null,
+    revPitched = null, revDrums = null;
+
+function ctx() {
   if (!ac) {
     ac = new (window.AudioContext || window.webkitAudioContext)();
+
+    /* a limiter on the way out: eight simultaneous sampled voices clip without one */
+    const lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 4; lim.ratio.value = 8;
+    lim.attack.value = .003; lim.release.value = .18;
+    lim.connect(ac.destination);
+
     master = ac.createGain();
-    master.gain.value = 0.85;
-    master.connect(ac.destination);
+    master.gain.value = 1.0;
+    master.connect(lim);
+
+    /* the samples are matched to each other but hot once four tracks stack up, so
+       each bus is trimmed to leave the limiter catching transients rather than
+       riding the whole mix. Measured at the ends of the range a participant can
+       reach: the opening drum loop peaks near 0.9 here, and every cell filled at
+       160 BPM near 1.4, which is where the limiter is meant to work. */
+    busPitched = ac.createGain(); busPitched.gain.value = .38; busPitched.connect(master);
+    busDrums   = ac.createGain(); busDrums.gain.value   = .30; busDrums.connect(master);
+
+    /* a small room, built from decaying noise rather than an impulse file */
+    const len = Math.floor(ac.sampleRate * 1.1);
+    const imp = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = imp.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    const conv = ac.createConvolver(); conv.buffer = imp; conv.connect(lim);
+    revPitched = ac.createGain(); revPitched.gain.value = .16; revPitched.connect(conv);
+    revDrums   = ac.createGain(); revDrums.gain.value   = .05; revDrums.connect(conv);
   }
+  return ac;
+}
+
+function audio() {
+  ctx();
   if (ac.state === "suspended") ac.resume();
   return ac;
 }
+
+/* every sample the four tracks can ask for, which is far fewer than a full soundfont:
+   three kit pieces per drum kit, and only the eight reachable degrees per instrument */
+function sampleIndex() {
+  const list = [];
+  for (const tr of TRACKS)
+    for (const key of Object.keys(tr.timbres))
+      if (tr.drum) for (const lane of DRUM_LANES) list.push(key + "/" + lane);
+      else for (let d = 0; d < tr.rows; d++) list.push(key + "/" + (tr.base + degToSemis(d)));
+  return list;
+}
+
+function loadSamples(onProgress) {
+  const c = ctx(), names = sampleIndex();
+  let done = 0;
+  return Promise.all(names.map(function (name) {
+    return fetch(SOUNDS + name + ".ogg")
+      .then(function (r) { if (!r.ok) throw new Error(name + " " + r.status); return r.arrayBuffer(); })
+      .then(function (ab) {
+        return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); });
+      })
+      .then(function (buf) { buffers[name] = buf; onProgress(++done, names.length); });
+  })).then(function () { sampled = true; });
+}
+
+/* The files are matched on peak, which is not how loud they sound: a struck Rhodes
+   sustains and dominates, a plucked nylon guitar does not. Each number is the RMS
+   of that instrument's own samples over their first 0.45 s, levelled against the
+   other timbres of the same track, then the four tracks levelled against each
+   other for a mix. Changing timbre should change the colour of a piece, not how
+   loud it is — otherwise the choice is confounded with loudness. */
+const LEVEL = {
+  guitar: 1.74, sax: 0.72, violin: 1.39,
+  grand: 1.08, rhodes: 0.32, harpsichord: 0.82,
+  electric: 0.70, upright: 0.69, synth: 0.71,
+  acoustic: 1.21, electronic: 0.99, percussion: 1.22
+};
+
+/* how long a sampled note is held before its tail is faded: the bowed and blown
+   instruments stop with the note, the struck and plucked ones ring past it */
+const SHAPE = {
+  sax:         { hold: 1.00, rel: .09 },
+  violin:      { hold: 1.00, rel: .11 },
+  grand:       { hold: 1.70, rel: .26 },
+  rhodes:      { hold: 1.70, rel: .26 },
+  harpsichord: { hold: 1.40, rel: .18 },
+  guitar:      { hold: 1.60, rel: .22 },
+  electric:    { hold: 1.50, rel: .20 },
+  upright:     { hold: 1.50, rel: .22 },
+  synth:       { hold: 1.40, rel: .18 }
+};
+
+function playNote(timbre, midi, t, dur) {
+  const buf = buffers[timbre + "/" + midi];
+  if (!buf) return synthNote(timbre, midi, t, dur);
+  const sh = SHAPE[timbre] || { hold: 1.4, rel: .2 };
+  const lvl = LEVEL[timbre] || 1;
+  const off = t + dur * sh.hold;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(lvl, t);
+  g.gain.setValueAtTime(lvl, off);
+  g.gain.exponentialRampToValueAtTime(0.0001, off + sh.rel);
+  const src = ac.createBufferSource(); src.buffer = buf;
+  src.connect(g); g.connect(busPitched); g.connect(revPitched);
+  src.start(t); src.stop(off + sh.rel + .02);
+}
+
+function playDrum(kit, lane, t) {
+  const buf = buffers[kit + "/" + DRUM_LANES[lane]];
+  if (!buf) return (KIT[kit] || KIT.acoustic)[lane](t);
+  const g = ac.createGain();
+  g.gain.value = LEVEL[kit] || 1;
+  const src = ac.createBufferSource(); src.buffer = buf;
+  src.connect(g); g.connect(busDrums); g.connect(revDrums);
+  src.start(t);
+}
+
+/* ---------- fallback synthesis, used only when the samples are unavailable ---------- */
 
 function adsr(node, t, a, d, s, r, peak, dur) {
   const g = node.gain;
@@ -514,7 +638,6 @@ function adsr(node, t, a, d, s, r, peak, dur) {
 
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 
-/* melodic voices */
 const VOICE = {
   grand:       { wave: "triangle", a: .004, d: .35, s: .18, r: .35, cut: 4200, gain: .30, second: { wave: "sine", det: 0, mix: .5 } },
   rhodes:      { wave: "sine",     a: .006, d: .50, s: .25, r: .45, cut: 2600, gain: .34, second: { wave: "sine", det: 1200, mix: .18 } },
@@ -527,7 +650,7 @@ const VOICE = {
   synth:       { wave: "square",   a: .004, d: .25, s: .55, r: .18, cut: 1400, gain: .26, second: { wave: "sawtooth", det: 8, mix: .3 } }
 };
 
-function playNote(timbre, midi, t, dur) {
+function synthNote(timbre, midi, t, dur) {
   const v = VOICE[timbre]; if (!v) return;
   const f = mtof(midi);
   const out = ac.createGain(); out.gain.value = 0.0001;
@@ -562,7 +685,6 @@ function playNote(timbre, midi, t, dur) {
   if (lfo) { lfo.start(t); lfo.stop(end + .02); }
 }
 
-/* drums */
 let noiseBuf = null;
 function noise() {
   if (!noiseBuf) {
@@ -629,8 +751,8 @@ function scheduleStep(s, t) {
   const src = cur();
   for (const tr of TRACKS) {
     if (tr.drum) {
-      const kit = KIT[src.timbre[tr.id]] || KIT.acoustic;
-      for (let lane = 0; lane < 3; lane++) if (src.notes[tr.id][lane][s]) kit[lane](t);
+      const kit = src.timbre[tr.id];
+      for (let lane = 0; lane < 3; lane++) if (src.notes[tr.id][lane][s]) playDrum(kit, lane, t);
     } else {
       const deg = src.notes[tr.id][s];
       if (deg >= 0) playNote(src.timbre[tr.id], tr.base + degToSemis(deg), t, stepDur() * 0.9);
@@ -1150,6 +1272,22 @@ function snapshot() {
   }
   return out;
 }
+
+/* the instruments load in the background; the transport waits for them, and drops
+   back to the synthesised voices if they cannot be fetched (opening the file
+   directly off disk, for instance, where fetch is blocked) */
+$("play").disabled = true;
+loadSamples(function (done, total) {
+  $("sndstat").textContent = "loading sounds " + Math.round(done / total * 100) + "%";
+}).then(function () {
+  $("sndstat").textContent = "";
+  $("play").disabled = false;
+  log("samples_ready", { count: sampleIndex().length });
+}).catch(function (err) {
+  $("sndstat").textContent = "simple sounds";
+  $("play").disabled = false;
+  log("samples_failed", { error: String((err && err.message) || err) });
+});
 
 log("session_start", { participant: state.pid, steps: STEPS, bars: BARS, subdiv: SUBDIV });
 </script>
