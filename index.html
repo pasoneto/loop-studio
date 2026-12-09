@@ -176,7 +176,7 @@
 
     <div id="transport">
       <button id="play" class="navy">Play</button>
-      <div class="ctl"><label for="tempo">Tempo</label><input type="range" id="tempo" min="60" max="160" step="1" value="96"><b id="bpm">96 BPM</b></div>
+      <div class="ctl"><label for="tempo">Tempo</label><input type="range" id="tempo" min="60" max="250" step="1" value="96"><b id="bpm">96 BPM</b></div>
       <div class="ctl">Bar <span id="pos">1.1</span></div>
     </div>
   </section>
@@ -202,8 +202,11 @@
     <div class="scale" id="scale"></div>
     <div class="scale-ends"><span>Not at all satisfied</span><span>Extremely satisfied</span></div>
 
-    <p class="anchors">Now say how far you agree with each statement about the loop you
-      just made. <b>1 = strongly disagree, 5 = strongly agree.</b></p>
+    <p class="anchors">Now two questions about the loop itself. Move each slider.</p>
+    <div id="own-vas"></div>
+
+    <p class="anchors">And say how far you agree with each statement about the loop you
+      just made. <b>1 = completely disagree, 5 = completely agree.</b></p>
     <div id="own-items"></div>
 
     <div class="rowbtns"><button id="own-next" disabled>Continue</button></div>
@@ -1072,28 +1075,30 @@ function buildScale(el, onPick, max) {
    came from Shank et al. (2023), each on a 100-point visual analogue scale. */
 
 const OWN_ITEMS = [
-  ["evaluation",    "This loop is of good quality"],
-  ["evaluation",    "The sounds in this loop work well together"],
-  ["evaluation",    "I am happy with this loop"],
-  ["evaluation",    "I am impressed with this loop"],
-  ["engagement",    "Making this loop was invigorating"],
-  ["engagement",    "Making this loop was engaging"],
-  ["engagement",    "I was immersed while listening back to it"],
-  ["emotions",      "I expressed myself through this loop"],
-  ["emotions",      "This loop communicates the emotions I intended"],
-  ["emotions",      "This loop evokes emotions in me"],
+  ["engagement",    "The process of creating this loop was invigorating"],
+  ["engagement",    "I felt fully engaged in the activity of creating this loop"],
+  ["emotions",      "This loop helped me to express myself"],
+  ["emotions",      "The loop evoked emotions in me"],
   ["agency",        "My input shaped the loop"],
   ["agency",        "I had control over the outcome of the loop"],
   ["agency",        "I feel I am the primary creator of this loop"],
-  ["authenticity",  "This loop represents my authentic self"],
-  ["authenticity",  "Creating this loop felt like authentic self-expression"],
-  ["authenticity",  "I would be proud to present this loop as my own work"],
   ["creativity",    "I feel that I contributed creatively to the loop"],
   ["creativity",    "I was able to express myself creatively through composing this loop"],
   ["creativity",    "The process of creating this loop inspired my creativity"],
+  ["authenticity",  "I would be proud to present this loop as my own work"],
   ["connectedness", "I felt connected to the loop"],
   ["connectedness", "If I played this loop for others, they would feel connected to me"],
-  ["connectedness", "I would share this loop with friends or family"]
+  ["connectedness", "I would share this loop with friends or family"],
+  ["inspiration",   "I am inspired to create more music after this experience"]
+];
+
+/* Evaluation is asked as two 100-point sliders rather than agreement statements,
+   because both questions are Ansani et al.'s and that is the format they used. */
+const OWN_VAS = [
+  { id: "liking",     q: "How much did you like what you just heard?",
+    lo: "disliked very much", hi: "liked very much" },
+  { id: "engagement", q: "How engaging did you find it?",
+    lo: "not engaging at all", hi: "very engaging" }
 ];
 
 const PIECE_DVS = [
@@ -1111,11 +1116,47 @@ const PIECE_DVS = [
 
 /* phase 1: the loop they just made */
 
-let ownOrder = [], ownValues = Object.create(null);
+let ownOrder = [], ownValues = Object.create(null), ownVas = Object.create(null);
 
 function refreshOwnNext() {
   const answered = Object.keys(ownValues).length;
-  $("own-next").disabled = !(state.ratedOwn && answered === OWN_ITEMS.length);
+  const vas = Object.keys(ownVas).length;
+  $("own-next").disabled = !(state.ratedOwn && answered === OWN_ITEMS.length
+                             && vas === OWN_VAS.length);
+}
+
+function buildOwnVas() {
+  const host = $("own-vas");
+  for (const dv of OWN_VAS) {
+    const wrap = document.createElement("div");
+    wrap.className = "dv untouched"; wrap.id = "own-dv-" + dv.id;
+
+    const q = document.createElement("p"); q.textContent = dv.q + " ";
+    const val = document.createElement("span"); val.className = "vas-val"; val.textContent = "\u2014";
+    q.appendChild(val);
+
+    const inp = document.createElement("input");
+    inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = "50";
+    inp.className = "vas"; inp.id = "own-vas-" + dv.id;
+
+    const ends = document.createElement("div"); ends.className = "vas-ends";
+    for (const side of [dv.lo, dv.mid || "", dv.hi]) {
+      const sp = document.createElement("span"); sp.textContent = side; ends.appendChild(sp);
+    }
+
+    /* the slider starts in the middle, which is a legitimate answer too, so the
+       question only counts as answered once it has actually been moved */
+    inp.addEventListener("input", function () {
+      wrap.classList.remove("untouched");
+      val.textContent = inp.value;
+      ownVas[dv.id] = +inp.value;
+      log("rating_own_vas", { dv: dv.id, value: +inp.value });
+      refreshOwnNext();
+    });
+
+    wrap.append(q, inp, ends);
+    host.appendChild(wrap);
+  }
 }
 
 function buildOwnItems() {
@@ -1147,6 +1188,7 @@ buildScale($("scale"), function (v) {
 $("own-next").addEventListener("click", function () {
   if ($("own-next").disabled) return;
   log("rating_own", {
+    vas: OWN_VAS.map(function (dv) { return { dv: dv.id, value: ownVas[dv.id] }; }),
     items: ownOrder.map(function (it, i) {
       return { construct: it[0], item: it[1], position: i, value: ownValues[it[1]] };
     })
@@ -1271,6 +1313,7 @@ $("piece-next").addEventListener("click", () => {
   }
 });
 
+buildOwnVas();
 buildOwnItems();
 buildPieceDvs();
 
