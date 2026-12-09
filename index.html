@@ -68,9 +68,9 @@
   /* ---- track rack ---- */
   #rack-wrap { overflow-x: auto; }
   #rack {
-    min-width: 720px;
+    min-width: 760px;
     display: grid;
-    grid-template-columns: 148px minmax(0, 1fr) 124px;
+    grid-template-columns: 148px 40px minmax(0, 1fr) 124px;
     gap: 10px 14px;
     align-items: stretch;
     position: relative;
@@ -79,7 +79,22 @@
   .tname .lbl { font-size: 13px; font-weight: 700; color: var(--navy); letter-spacing: .03em; }
   .tname .lbl small { display: block; font-weight: 500; color: var(--muted); letter-spacing: 0; font-size: 11px; }
 
+  /* note names, one per lane; padding and gaps mirror the 1px border and 1px lane
+     separators next door so each label sits level with its row */
+  .notecol { display: flex; flex-direction: column; padding: 1px 0; }
+  .nname { height: 15px; line-height: 15px; text-align: right; font-size: 10px; font-weight: 700;
+           color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .nname + .nname { margin-top: 1px; }
+  .lanes.drumkit + .notecol .nname, .notecol .nname.drum { font-size: 9px; letter-spacing: 0; }
+
+  .mute { align-self: flex-start; background: #fff; color: var(--muted); border: 1px solid var(--line);
+          font-size: 10px; letter-spacing: .04rem; padding: 4px 10px; }
+  .mute:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-text); }
+  .mute.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .mute:disabled { color: #a8aeb8; border-color: var(--line); background: #fff; }
+
   .lanes { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--line); }
+  .lanes.muted { opacity: .45; }
   .lane { display: grid; grid-template-columns: repeat(32, 1fr); gap: 1px; background: var(--line); }
   .lane + .lane { margin-top: 1px; }
   .cell { background: var(--cell); height: 15px; cursor: pointer; }
@@ -110,8 +125,9 @@
   .tact button.ghost:hover { border-color: var(--accent); }
   .tact button.ghost:disabled { color: #a8aeb8; border-color: var(--line); background: #fff; }
 
-  /* overlay sits outside the grid flow: left/right match the 148px and 124px columns plus the 14px gaps */
-  #playhead-col { position: absolute; left: 162px; right: 138px; top: 0; bottom: 0; pointer-events: none; }
+  /* overlay sits outside the grid flow: left clears the 148px name and 40px note
+     columns plus two 14px gaps, right clears the 124px action column plus one */
+  #playhead-col { position: absolute; left: 216px; right: 138px; top: 0; bottom: 0; pointer-events: none; }
   #playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--accent-text);
               left: 0; opacity: 0; box-shadow: 0 0 6px 1px rgba(250,100,0,.45);
               pointer-events: auto; cursor: grab; touch-action: none; }
@@ -240,6 +256,12 @@ const ROWS = 8;                                 // pitch rows per melodic track
 
 /* degree index counted from the bottom row -> semitones above the track's base note */
 function degToSemis(d) { return MAJOR[d % 7] + 12 * Math.floor(d / 7); }
+
+/* row labels. MIDI 60 is C4, so the octave is the usual scientific one. Nothing in
+   MAJOR is chromatic, so the sharps below never actually come up. */
+const PITCH_NAMES = ["C", "C\u266f", "D", "D\u266f", "E", "F", "F\u266f", "G", "G\u266f", "A", "A\u266f", "B"];
+function noteName(midi) { return PITCH_NAMES[midi % 12] + (Math.floor(midi / 12) - 1); }
+const DRUM_NAMES = ["Kick", "Snare", "Hat"];   // lane order, top row first
 
 const TRACKS = [
   { id: "melody", name: "Melody", base: 72, rows: ROWS, drum: false,
@@ -496,11 +518,13 @@ const state = {
   notes: {},
   timbre: {},
   bankPos: {},        // how many suggestions this track has used
+  muted: {},          // silenced while composing; never carried into the rating phase
   log: [],
   t0: performance.now()
 };
 
 for (const t of TRACKS) {
+  state.muted[t.id] = false;
   if (t.drum) state.notes[t.id] = [0, 1, 2].map(() => new Uint8Array(STEPS));
   else { const a = new Int8Array(STEPS); a.fill(-1); state.notes[t.id] = a; }
   state.timbre[t.id] = Object.keys(t.timbres)[0];
@@ -655,6 +679,7 @@ function stepDur() { return 60 / cur().bpm / SUBDIV; }
 function scheduleStep(s, t) {
   const src = cur();
   for (const tr of TRACKS) {
+    if (!source && state.muted[tr.id]) continue;
     if (tr.drum) {
       const kit = KIT[src.timbre[tr.id]] || KIT.acoustic;
       for (let lane = 0; lane < 3; lane++) if (src.notes[tr.id][lane][s]) kit[lane](t);
@@ -757,7 +782,7 @@ function buildRack() {
     d.className = "rbar"; d.textContent = b + 1;
     ruler.appendChild(d);
   }
-  rack.append(rlabel, ruler, document.createElement("div"));
+  rack.append(rlabel, document.createElement("div"), ruler, document.createElement("div"));
 
   for (const tr of TRACKS) {
     /* name + timbre */
@@ -776,11 +801,19 @@ function buildRack() {
       state.timbre[tr.id] = sel.value;
       log("timbre_change", { track: tr.id, value: sel.value });
     });
-    name.append(lbl, sel);
+    const mute = document.createElement("button");
+    mute.id = "mute-" + tr.id;
+    mute.className = "mute";
+    mute.type = "button";
+    mute.textContent = "Mute";
+    mute.setAttribute("aria-pressed", "false");
+    mute.addEventListener("click", () => toggleMute(tr));
+    name.append(lbl, sel, mute);
 
     /* lanes */
     const lanes = document.createElement("div");
     lanes.className = "lanes" + (tr.drum ? " drumkit" : "");
+    lanes.id = "lanes-" + tr.id;
     const n = tr.drum ? 3 : tr.rows;
     cellRef[tr.id] = [];
     for (let row = 0; row < n; row++) {
@@ -796,6 +829,18 @@ function buildRack() {
       }
       cellRef[tr.id].push(cells);
       lanes.appendChild(lane);
+    }
+
+    /* what each lane sounds: pitch for the melodic tracks, the piece of kit for drums */
+    const notecol = document.createElement("div");
+    notecol.className = "notecol";
+    for (let row = 0; row < n; row++) {
+      const nn = document.createElement("div");
+      nn.className = "nname" + (tr.drum ? " drum" : "");
+      nn.textContent = tr.drum
+        ? DRUM_NAMES[row]
+        : noteName(tr.base + degToSemis((tr.rows - 1) - row));
+      notecol.appendChild(nn);
     }
 
     /* AI suggestion + clear */
@@ -814,7 +859,7 @@ function buildRack() {
     hint.className = "hint"; hint.id = "hint-" + tr.id;
     act.append(btn, clr, hint);
 
-    rack.append(name, lanes, act);
+    rack.append(name, notecol, lanes, act);
   }
   rack.appendChild(head);   // overlay last so it paints on top
 }
@@ -992,6 +1037,35 @@ function paintTrack(tr) {
       for (let s = 0; s < STEPS; s++)
         cells[row][s].classList.toggle("on", state.notes[tr.id][s] === deg);
     }
+  }
+}
+
+function toggleMute(tr) {
+  if (state.finished) return;
+  const on = !state.muted[tr.id];
+  state.muted[tr.id] = on;
+  const btn = $("mute-" + tr.id);
+  btn.classList.toggle("on", on);
+  btn.textContent = on ? "Muted" : "Mute";
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  $("lanes-" + tr.id).classList.toggle("muted", on);
+  log("mute_toggle", { track: tr.id, muted: on });
+}
+
+/* Everything is unmuted before the rating phase, so the loop a participant judges is
+   the loop they built rather than whatever they happened to leave switched off. */
+function unmuteAll() {
+  for (const tr of TRACKS) {
+    if (state.muted[tr.id]) {
+      state.muted[tr.id] = false;
+      const btn = $("mute-" + tr.id);
+      btn.classList.remove("on");
+      btn.textContent = "Mute";
+      btn.setAttribute("aria-pressed", "false");
+      $("lanes-" + tr.id).classList.remove("muted");
+      log("mute_toggle", { track: tr.id, muted: false, reason: "finish" });
+    }
+    $("mute-" + tr.id).disabled = true;
   }
 }
 
@@ -1289,6 +1363,7 @@ $("finish").addEventListener("click", () => {
   log("finish", { composition: snapshot() });
   $("finish").disabled = true;
   for (const tr of TRACKS) { $("ai-" + tr.id).disabled = true; $("clr-" + tr.id).disabled = true; }
+  unmuteAll();
   $("rating").classList.add("show");
   $("rating").scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
