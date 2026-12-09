@@ -133,13 +133,8 @@
   #rating, #others, #thanks { display: none; }
   #rating.show, #others.show, #thanks.show { display: block; }
   #piece-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-  .scale { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .scale button { background: #fff; color: var(--text); border: 1px solid var(--line); min-width: 40px; font-size: 13px; }
-  .scale button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .scale-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; max-width: 360px; }
   .item { padding: 11px 0; border-top: 1px solid var(--line); }
   .item > p { margin: 0 0 7px; font-size: 14px; }
-  .item .scale { margin-top: 0; }
   .anchors { font-size: 11px; color: var(--muted); margin: 10px 0 0; }
   .dv { padding: 13px 0; border-top: 1px solid var(--line); }
   .dv > p { margin: 0 0 8px; font-size: 14px; }
@@ -199,14 +194,13 @@
 
   <section id="rating">
     <h2>How satisfied are you with what you made?</h2>
-    <div class="scale" id="scale"></div>
-    <div class="scale-ends"><span>Not at all satisfied</span><span>Extremely satisfied</span></div>
+    <div id="own-sat"></div>
 
-    <p class="anchors">Now two questions about the loop itself. Move each slider.</p>
+    <p class="anchors">Now two questions about the loop itself.</p>
     <div id="own-vas"></div>
 
     <p class="anchors">And say how far you agree with each statement about the loop you
-      just made. <b>1 = completely disagree, 5 = completely agree.</b></p>
+      just made. Move every slider before continuing.</p>
     <div id="own-items"></div>
 
     <div class="rowbtns"><button id="own-next" disabled>Continue</button></div>
@@ -214,7 +208,7 @@
 
   <section id="others">
     <h2>Compositions by other people</h2>
-    <p class="sub">Listen to each loop, then answer the five questions. Move every slider
+    <p class="sub">Listen to each loop, then answer the three questions. Move every slider
       before continuing — you cannot go back.</p>
     <div id="piece-head">
       <button id="piece-play" class="navy">Play</button>
@@ -1045,34 +1039,58 @@ $("tempo").addEventListener("change", e => log("tempo_change", { value: +e.targe
 
 /* ---- rating phases ---- */
 
-function buildScale(el, onPick, max) {
-  for (let i = 1; i <= (max || 7); i++) {
-    const b = document.createElement("button");
-    b.textContent = i; b.setAttribute("aria-pressed", "false");
-    b.addEventListener("click", () => {
-      [...el.children].forEach(x => x.setAttribute("aria-pressed", "false"));
-      b.setAttribute("aria-pressed", "true");
-      onPick(i);
-    });
-    el.appendChild(b);
+/* Every question in both phases is the same 100-point visual analogue scale, so
+   nothing has to be rescaled before the two phases are compared. A slider opens at
+   the midpoint, which is a legitimate answer in its own right, so a question counts
+   as answered only once it has actually been moved. */
+function vasRow(host, dv, onMove) {
+  const wrap = document.createElement("div");
+  wrap.className = "dv untouched"; wrap.id = "dv-" + dv.id;
+
+  const q = document.createElement("p");
+  if (dv.q) q.textContent = dv.q + " ";
+  const val = document.createElement("span");
+  val.className = "vas-val"; val.textContent = "\u2014";
+  q.appendChild(val);
+
+  const inp = document.createElement("input");
+  inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = "50";
+  inp.className = "vas"; inp.id = "vas-" + dv.id;
+
+  const ends = document.createElement("div"); ends.className = "vas-ends";
+  for (const side of [dv.lo, dv.mid || "", dv.hi]) {
+    const sp = document.createElement("span"); sp.textContent = side; ends.appendChild(sp);
   }
+
+  inp.addEventListener("input", function () {
+    wrap.classList.remove("untouched");
+    val.textContent = inp.value;
+    onMove(+inp.value);
+  });
+
+  wrap.append(q, inp, ends);
+  host.appendChild(wrap);
+  return wrap;
 }
+
+/* the two poles every agreement statement is answered between */
+const AGREE_LO = "completely disagree", AGREE_HI = "completely agree";
 
 /* ---- what the two phases ask ----
 
-   Own loop: the seven constructs from Swarbrick & Saarikallio (2026), on their
-   5-point scale from "strongly disagree" to "strongly agree". The items are theirs
-   verbatim wherever the paper prints them — agency, authenticity, creativity and
-   connectedness — and written from their descriptions where it only describes them
-   — evaluation, engagement and emotions — with "song" read as "loop". Two of their
-   items are left out because they presuppose an AI collaborator and so cannot be
-   put to anyone in the Solo condition: "the AI helped me achieve what I envisioned"
-   from evaluation, and "I felt connected to my AI co-creator" from connectedness.
-   Their agency scale reached only alpha = .59; it is kept as it stands so this
-   study can speak to the same measure rather than a cousin of it.
+   Own loop: statements drawn from Swarbrick & Saarikallio (2026), taken from their
+   own questionnaire rather than from the paper, which prints only some of its items,
+   with "song" read as "loop". Everything naming an AI is left out, because it cannot
+   be put to anyone in the Solo condition, and evaluation is asked instead with the
+   two Ansani questions above the statements. Their agency scale reached only
+   alpha = .59, and they ended up reporting the single control item rather than a
+   composite; all three are asked here so either can be reported.
 
-   Other people's loops: the five ratings from Ansani et al. (2025), four of which
-   came from Shank et al. (2023), each on a 100-point visual analogue scale. */
+   Other people's loops: the ratings from Ansani et al. (2025), which took theirs in
+   turn from Shank et al. (2023). Valence and arousal are left out.
+
+   Both phases use one 100-point scale throughout, including the agreement
+   statements, so no measure needs rescaling before the two are compared. */
 
 const OWN_ITEMS = [
   ["engagement",    "The process of creating this loop was invigorating"],
@@ -1106,10 +1124,6 @@ const PIECE_DVS = [
     lo: "dislike a great deal", hi: "like a great deal" },
   { id: "quality",    q: "How well do you think this loop was put together?",
     lo: "not well at all", hi: "very well" },
-  { id: "valence",    q: "The emotions evoked by this loop are",
-    lo: "very negative", mid: "no emotions", hi: "very positive" },
-  { id: "arousal",    q: "Did you find this loop more relaxing or more stimulating?",
-    lo: "very relaxing", hi: "very stimulating" },
   { id: "engagement", q: "How engaging did you find it?",
     lo: "not engaging at all", hi: "very engaging" }
 ];
@@ -1126,36 +1140,20 @@ function refreshOwnNext() {
 }
 
 function buildOwnVas() {
-  const host = $("own-vas");
-  for (const dv of OWN_VAS) {
-    const wrap = document.createElement("div");
-    wrap.className = "dv untouched"; wrap.id = "own-dv-" + dv.id;
-
-    const q = document.createElement("p"); q.textContent = dv.q + " ";
-    const val = document.createElement("span"); val.className = "vas-val"; val.textContent = "\u2014";
-    q.appendChild(val);
-
-    const inp = document.createElement("input");
-    inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = "50";
-    inp.className = "vas"; inp.id = "own-vas-" + dv.id;
-
-    const ends = document.createElement("div"); ends.className = "vas-ends";
-    for (const side of [dv.lo, dv.mid || "", dv.hi]) {
-      const sp = document.createElement("span"); sp.textContent = side; ends.appendChild(sp);
-    }
-
-    /* the slider starts in the middle, which is a legitimate answer too, so the
-       question only counts as answered once it has actually been moved */
-    inp.addEventListener("input", function () {
-      wrap.classList.remove("untouched");
-      val.textContent = inp.value;
-      ownVas[dv.id] = +inp.value;
-      log("rating_own_vas", { dv: dv.id, value: +inp.value });
+  vasRow($("own-sat"), { id: "own-satisfaction", q: "",
+                         lo: "not at all satisfied", hi: "extremely satisfied" },
+    function (v) {
+      state.ratedOwn = true;
+      log("satisfaction_own", { value: v });
       refreshOwnNext();
     });
 
-    wrap.append(q, inp, ends);
-    host.appendChild(wrap);
+  for (const dv of OWN_VAS) {
+    vasRow($("own-vas"), Object.assign({}, dv, { id: "own-" + dv.id }), function (v) {
+      ownVas[dv.id] = v;
+      log("rating_own_vas", { dv: dv.id, value: v });
+      refreshOwnNext();
+    });
   }
 }
 
@@ -1166,24 +1164,14 @@ function buildOwnItems() {
      and written into the log, so the order is reconstructable. */
   ownOrder = shuffled(OWN_ITEMS, rngFrom(state.pid + ":items"));
   ownOrder.forEach(function (it, idx) {
-    const wrap = document.createElement("div"); wrap.className = "item";
-    const q = document.createElement("p"); q.textContent = it[1];
-    const sc = document.createElement("div"); sc.className = "scale";
-    wrap.append(q, sc);
-    host.appendChild(wrap);
-    buildScale(sc, function (v) {
-      ownValues[it[1]] = v;
-      log("rating_own_item", { construct: it[0], item: it[1], position: idx, value: v });
-      refreshOwnNext();
-    }, 5);
+    vasRow(host, { id: "own-item-" + idx, q: it[1], lo: AGREE_LO, hi: AGREE_HI },
+      function (v) {
+        ownValues[it[1]] = v;
+        log("rating_own_item", { construct: it[0], item: it[1], position: idx, value: v });
+        refreshOwnNext();
+      });
   });
 }
-
-buildScale($("scale"), function (v) {
-  state.ratedOwn = true;
-  log("satisfaction_own", { value: v });
-  refreshOwnNext();
-});
 
 $("own-next").addEventListener("click", function () {
   if ($("own-next").disabled) return;
@@ -1228,45 +1216,22 @@ let order = LIBRARY.slice();
 let pieceIdx = 0, pieceVals = Object.create(null);
 
 function buildPieceDvs() {
-  const host = $("piece-dvs");
   for (const dv of PIECE_DVS) {
-    const wrap = document.createElement("div");
-    wrap.className = "dv untouched"; wrap.id = "dv-" + dv.id;
-
-    const q = document.createElement("p"); q.textContent = dv.q + " ";
-    const val = document.createElement("span"); val.className = "vas-val"; val.textContent = "—";
-    q.appendChild(val);
-
-    const inp = document.createElement("input");
-    inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = "50";
-    inp.className = "vas"; inp.id = "vas-" + dv.id;
-
-    const ends = document.createElement("div"); ends.className = "vas-ends";
-    for (const side of [dv.lo, dv.mid || "", dv.hi]) {
-      const sp = document.createElement("span"); sp.textContent = side; ends.appendChild(sp);
-    }
-
-    /* the slider starts in the middle, which is also a legitimate answer, so a piece
-       is only finished once every one of the five has actually been moved */
-    inp.addEventListener("input", function () {
-      wrap.classList.remove("untouched");
-      val.textContent = inp.value;
-      pieceVals[dv.id] = +inp.value;
-      $("piece-next").disabled = Object.keys(pieceVals).length < PIECE_DVS.length;
-    });
-
-    wrap.append(q, inp, ends);
-    host.appendChild(wrap);
+    vasRow($("piece-dvs"), Object.assign({}, dv, { id: "piece-" + dv.id }),
+      function (v) {
+        pieceVals[dv.id] = v;
+        $("piece-next").disabled = Object.keys(pieceVals).length < PIECE_DVS.length;
+      });
   }
 }
 
 function resetPieceDvs() {
   pieceVals = Object.create(null);
   for (const dv of PIECE_DVS) {
-    $("vas-" + dv.id).value = 50;
-    const wrap = $("dv-" + dv.id);
+    $("vas-piece-" + dv.id).value = 50;
+    const wrap = $("dv-piece-" + dv.id);
     wrap.classList.add("untouched");
-    wrap.querySelector(".vas-val").textContent = "—";
+    wrap.querySelector(".vas-val").textContent = "\u2014";
   }
 }
 
