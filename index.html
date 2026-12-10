@@ -153,12 +153,11 @@
   .item > p { margin: 0 0 7px; font-size: 14px; }
   .anchors { font-size: 11px; color: var(--muted); margin: 10px 0 0; }
   .dv { padding: 13px 0; border-top: 1px solid var(--line); }
+  .dv.cont { border-top: 0; padding-top: 0; }
   .dv > p { margin: 0 0 8px; font-size: 14px; }
   input[type=range].vas { width: 100%; max-width: 440px; display: block; }
   .vas-ends { display: flex; justify-content: space-between; font-size: 11px;
               color: var(--muted); margin-top: 3px; max-width: 440px; }
-  .vas-val { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--navy);
-             font-size: 12px; min-width: 30px; display: inline-block; }
   .untouched .vas { opacity: .55; }
 
   #footer { display: flex; width: 100%; justify-content: center; background: var(--navy);
@@ -182,8 +181,8 @@
 <main>
 
   <section id="compose-sec">
-    <h2>Four-bar loop</h2>
-    <p class="sub">Click a square to place a note, click it again to remove it, or drag it anywhere else on the same track. Drag the orange line, or click the bar ruler, to move the playhead — the loop carries on from wherever you leave it.</p>
+    <h2>Four-bar song</h2>
+    <p class="sub">Click a square to place a note, click it again to remove it, or drag it anywhere else on the same track. Drag the orange line, or click the bar ruler, to move the playhead — the song carries on from wherever you leave it.</p>
 
     <div id="transport">
       <button id="play" class="navy">Play</button>
@@ -209,14 +208,15 @@
   </section>
 
   <section id="rating">
-    <h2>How satisfied are you with what you made?</h2>
+    <h2>Questionnaire</h2>
+    <p class="anchors">Move every slider before continuing.</p>
     <div id="own-sat"></div>
+    <div id="own-vas-a"></div>
 
-    <p class="anchors">Now two questions about the loop itself.</p>
-    <div id="own-vas"></div>
+    <div id="own-sugg-sec"><div id="own-sugg"></div></div>
 
-    <p class="anchors">And say how far you agree with each statement about the loop you
-      just made. Move every slider before continuing.</p>
+    <p class="anchors">Now say how far you agree with each statement about the song you
+      just made.</p>
     <div id="own-items"></div>
 
     <div class="rowbtns"><button id="own-next" disabled>Continue</button></div>
@@ -224,7 +224,7 @@
 
   <section id="others">
     <h2>Compositions by other people</h2>
-    <p class="sub">Listen to each loop, then answer the three questions. Move every slider
+    <p class="sub">Listen to each song, then answer the three questions. Move every slider
       before continuing — you cannot go back.</p>
     <div id="piece-head">
       <button id="piece-play" class="navy">Play</button>
@@ -1072,6 +1072,7 @@ function unmuteAll() {
 function applyCondition(c) {
   state.cond = c;
   const avail = CONDITIONS[c];
+  $("own-sugg-sec").classList.toggle("hidden", avail.length === 0);
   for (const tr of TRACKS) {
     const btn = $("ai-" + tr.id);
     const on = avail.indexOf(tr.id) !== -1;
@@ -1119,13 +1120,15 @@ $("tempo").addEventListener("change", e => log("tempo_change", { value: +e.targe
    as answered only once it has actually been moved. */
 function vasRow(host, dv, onMove) {
   const wrap = document.createElement("div");
-  wrap.className = "dv untouched"; wrap.id = "dv-" + dv.id;
+  wrap.className = "dv untouched" + (dv.cont ? " cont" : ""); wrap.id = "dv-" + dv.id;
 
-  const q = document.createElement("p");
-  if (dv.q) q.textContent = dv.q + " ";
-  const val = document.createElement("span");
-  val.className = "vas-val"; val.textContent = "\u2014";
-  q.appendChild(val);
+  /* A scale carrying no question of its own hangs under the stem above it, so it gets
+     no paragraph at all rather than an empty one. */
+  if (dv.q) {
+    const q = document.createElement("p");
+    q.textContent = dv.q;
+    wrap.appendChild(q);
+  }
 
   const inp = document.createElement("input");
   inp.type = "range"; inp.min = "0"; inp.max = "100"; inp.value = "50";
@@ -1138,11 +1141,10 @@ function vasRow(host, dv, onMove) {
 
   inp.addEventListener("input", function () {
     wrap.classList.remove("untouched");
-    val.textContent = inp.value;
     onMove(+inp.value);
   });
 
-  wrap.append(q, inp, ends);
+  wrap.append(inp, ends);
   host.appendChild(wrap);
   return wrap;
 }
@@ -1154,7 +1156,7 @@ const AGREE_LO = "completely disagree", AGREE_HI = "completely agree";
 
    Own loop: statements drawn from Swarbrick & Saarikallio (2026), taken from their
    own questionnaire rather than from the paper, which prints only some of its items,
-   with "song" read as "loop". Everything naming an AI is left out, because it cannot
+   in their own wording. Everything naming an AI is left out, because it cannot
    be put to anyone in the Solo condition, and evaluation is asked instead with the
    two Ansani questions above the statements. Their agency scale reached only
    alpha = .59, and they ended up reporting the single control item rather than a
@@ -1167,54 +1169,78 @@ const AGREE_LO = "completely disagree", AGREE_HI = "completely agree";
    statements, so no measure needs rescaling before the two are compared. */
 
 const OWN_ITEMS = [
-  ["engagement",    "The process of creating this loop was invigorating"],
-  ["engagement",    "I felt fully engaged in the activity of creating this loop"],
-  ["emotions",      "This loop helped me to express myself"],
-  ["emotions",      "The loop evoked emotions in me"],
-  ["agency",        "My input shaped the loop"],
-  ["agency",        "I had control over the outcome of the loop"],
-  ["agency",        "I feel I am the primary creator of this loop"],
-  ["creativity",    "I feel that I contributed creatively to the loop"],
-  ["creativity",    "I was able to express myself creatively through composing this loop"],
-  ["creativity",    "The process of creating this loop inspired my creativity"],
-  ["authenticity",  "I would be proud to present this loop as my own work"],
-  ["connectedness", "I felt connected to the loop"],
-  ["connectedness", "If I played this loop for others, they would feel connected to me"],
-  ["connectedness", "I would share this loop with friends or family"],
+  ["engagement",    "I felt fully engaged in the activity of creating this song"],
+  ["emotions",      "This song helped me to express myself"],
+  ["emotions",      "The song evoked emotions in me"],
+  ["agency",        "My input shaped the song"],
+  ["agency",        "I had control over the outcome of the song"],
+  ["agency",        "I feel I am the primary creator of this song"],
+  ["creativity",    "I feel that I contributed creatively to the song"],
+  ["creativity",    "I was able to express myself creatively through composing this song"],
+  ["creativity",    "The process of creating this song inspired my creativity"],
+  ["authenticity",  "I would be proud to present this song as my own work"],
+  ["connectedness", "I felt connected to the song"],
+  ["connectedness", "If I played this song for others, they would feel connected to me"],
+  ["connectedness", "I would share this song with friends or family"],
   ["inspiration",   "I am inspired to create more music after this experience"]
 ];
 
 /* Evaluation is asked as two 100-point sliders rather than agreement statements,
    because both questions are Ansani et al.'s and that is the format they used. */
 const OWN_VAS = [
-  { id: "liking",     q: "How much did you like what you just heard?",
-    lo: "disliked very much", hi: "liked very much" },
-  { id: "engagement", q: "How engaging did you find it?",
-    lo: "not engaging at all", hi: "very engaging" }
+  { id: "liking",     host: "own-vas-a",
+    q: "How much do you like the song you created?",
+    lo: "disliked very much", hi: "liked very much" }
 ];
 
+/* Asked only where suggestions were available, since neither question means anything
+   to a participant in the Solo condition. They are therefore not part of the battery
+   that is compared across the three conditions, and are read within the two that
+   offer suggestions. */
+const SUGGESTION_ITEMS = [
+  { id: "ease",        q: "The suggestion buttons made my creation process",
+    lo: "much harder", mid: "no difference", hi: "much easier" },
+  { id: "enjoyment",   q: "The suggestion buttons made my creation process",
+    lo: "very unenjoyable", mid: "", hi: "very enjoyable" },
+  { id: "replaceable",
+    q: "I could have achieved the same result without the suggestion buttons",
+    lo: AGREE_LO, hi: AGREE_HI }
+];
+
+/* One stem carrying three scales, rather than three questions in a row. Ansani and
+   colleagues asked these as questions; the anchors are theirs, and only the
+   interrogative framing is dropped, apart from the quality anchors, which have to
+   carry the sense of the question now that the question itself is gone. */
 const PIECE_DVS = [
-  { id: "liking",     q: "How much did you like what you just heard?",
-    lo: "dislike a great deal", hi: "like a great deal" },
-  { id: "quality",    q: "How well do you think this loop was put together?",
-    lo: "not well at all", hi: "very well" },
-  { id: "engagement", q: "How engaging did you find it?",
+  { id: "liking",     q: "The song you just heard",
+    lo: "disliked a great deal", hi: "liked a great deal" },
+  { id: "quality",    q: "", cont: true,
+    lo: "not well put together", hi: "very well put together" },
+  { id: "engagement", q: "", cont: true,
     lo: "not engaging at all", hi: "very engaging" }
 ];
 
 /* phase 1: the loop they just made */
 
-let ownOrder = [], ownValues = Object.create(null), ownVas = Object.create(null);
+let ownOrder = [], ownValues = Object.create(null), ownVas = Object.create(null),
+    ownSugg = Object.create(null);
+
+function suggestionsOffered() {
+  return CONDITIONS[state.cond].length > 0;
+}
 
 function refreshOwnNext() {
   const answered = Object.keys(ownValues).length;
   const vas = Object.keys(ownVas).length;
+  const sugg = Object.keys(ownSugg).length;
+  const needSugg = suggestionsOffered() ? SUGGESTION_ITEMS.length : 0;
   $("own-next").disabled = !(state.ratedOwn && answered === OWN_ITEMS.length
-                             && vas === OWN_VAS.length);
+                             && vas === OWN_VAS.length && sugg === needSugg);
 }
 
 function buildOwnVas() {
-  vasRow($("own-sat"), { id: "own-satisfaction", q: "",
+  vasRow($("own-sat"), { id: "own-satisfaction",
+                         q: "How satisfied are you with what you made?",
                          lo: "not at all satisfied", hi: "extremely satisfied" },
     function (v) {
       state.ratedOwn = true;
@@ -1223,11 +1249,22 @@ function buildOwnVas() {
     });
 
   for (const dv of OWN_VAS) {
-    vasRow($("own-vas"), Object.assign({}, dv, { id: "own-" + dv.id }), function (v) {
+    vasRow($(dv.host), Object.assign({}, dv, { id: "own-" + dv.id }), function (v) {
       ownVas[dv.id] = v;
       log("rating_own_vas", { dv: dv.id, value: v });
       refreshOwnNext();
     });
+  }
+
+  /* built whatever the condition, and hidden by applyCondition in Solo, so that the
+     rows exist no matter which runs first */
+  for (const dv of SUGGESTION_ITEMS) {
+    vasRow($("own-sugg"), Object.assign({}, dv, { id: "own-sugg-" + dv.id }),
+      function (v) {
+        ownSugg[dv.id] = v;
+        log("rating_suggestions", { dv: dv.id, value: v });
+        refreshOwnNext();
+      });
   }
 }
 
@@ -1251,6 +1288,9 @@ $("own-next").addEventListener("click", function () {
   if ($("own-next").disabled) return;
   log("rating_own", {
     vas: OWN_VAS.map(function (dv) { return { dv: dv.id, value: ownVas[dv.id] }; }),
+    suggestions: suggestionsOffered()
+      ? SUGGESTION_ITEMS.map(function (dv) { return { dv: dv.id, value: ownSugg[dv.id] }; })
+      : null,
     items: ownOrder.map(function (it, i) {
       return { construct: it[0], item: it[1], position: i, value: ownValues[it[1]] };
     })
@@ -1303,9 +1343,7 @@ function resetPieceDvs() {
   pieceVals = Object.create(null);
   for (const dv of PIECE_DVS) {
     $("vas-piece-" + dv.id).value = 50;
-    const wrap = $("dv-piece-" + dv.id);
-    wrap.classList.add("untouched");
-    wrap.querySelector(".vas-val").textContent = "\u2014";
+    $("dv-piece-" + dv.id).classList.add("untouched");
   }
 }
 
