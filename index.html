@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MMBB Loop Studio</title>
+<script src="jatos.js"></script>
 <meta name="claude:search" content="A four-bar loop sequencer for a music-psychology experiment at the MMBB Centre of Excellence. Four stacked tracks (drums, bass, piano, melody) on a 32-step grid with a moving playhead; you click cells to place notes, pick timbres, change tempo, and on some tracks press an AI suggestion button. It styles itself after the MMBB battery site: white cards, orange accent, navy footer. Similar to a simplified step sequencer, drum machine or piano-roll toy.">
 <style>
   /* MMBB battery look: white page, logo header with a soft shadow, rounded shadowed
@@ -146,8 +147,24 @@
 
   /* ---- rating ---- */
   .hidden { display: none !important; }
-  #rating, #others, #thanks { display: none; }
-  #rating.show, #others.show, #thanks.show { display: block; }
+  #rating, #others, #thanks, #background { display: none; }
+  #rating.show, #others.show, #thanks.show, #background.show { display: block; }
+  #consent p { font-size: 14px; line-height: 1.55; }
+  #consent .todo { background: #fff8f3; border-left: 3px solid var(--accent);
+                   padding: 9px 12px; font-size: 13px; color: var(--muted); }
+  .forms { display: flex; gap: 10px; flex-wrap: wrap; margin: 16px 0; }
+  .forms a { display: inline-block; padding: 9px 14px; border: 1px solid var(--line);
+             border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--navy);
+             text-decoration: none; background: #fff; }
+  .forms a:hover { background: #fff8f3; border-color: var(--accent); }
+  .field { padding: 11px 0; border-top: 1px solid var(--line); }
+  .field > label { display: block; margin-bottom: 6px; font-size: 14px; }
+  .field input[type=text], .field input[type=number], .field select {
+    font: inherit; font-size: 14px; padding: 6px 8px; width: 100%; max-width: 340px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--text); }
+  .agree { display: flex; gap: 9px; align-items: flex-start; margin-top: 16px;
+           font-size: 14px; }
+  .agree input { margin-top: 3px; }
   #piece-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
   .item { padding: 11px 0; border-top: 1px solid var(--line); }
   .item > p { margin: 0 0 7px; font-size: 14px; }
@@ -180,7 +197,29 @@
 
 <main>
 
-  <section id="compose-sec">
+  <section id="consent">
+    <h2>Before you start</h2>
+    <p>In this study you will compose a short piece of music in your browser, and then
+      answer some questions about what you made, about a few pieces made by other people,
+      and about yourself. It takes about 20 minutes.</p>
+    <p>Participation is voluntary and you can withdraw your consent to participate at any
+      time. Your answers will be kept anonymous. We follow data protection policies as
+      defined by the University of Jyv&auml;skyl&auml; to keep your data private.</p>
+    <p>You may review the research notification and the privacy notice for this research
+      below, and provide your consent to continue at the bottom of this page.</p>
+    <p class="forms">
+      <a href="utils/research_notification.pdf" target="_blank" rel="noopener">Research notification (PDF)</a>
+      <a href="utils/privacy_notice.pdf" target="_blank" rel="noopener">Privacy notice (PDF)</a>
+    </p>
+    <label class="agree">
+      <input type="checkbox" id="consent-box">
+      <span>I hereby declare that I have been informed about the content of this survey and
+        agree to participate.</span>
+    </label>
+    <div class="rowbtns"><button id="consent-next" disabled>Begin</button></div>
+  </section>
+
+  <section id="compose-sec" class="hidden">
     <h2>Four-bar song</h2>
     <p class="sub">Click a square to place a note, click it again to remove it, or drag it anywhere else on the same track. Drag the orange line, or click the bar ruler, to move the playhead — the song carries on from wherever you leave it.</p>
 
@@ -191,7 +230,7 @@
     </div>
   </section>
 
-  <section id="rack-sec">
+  <section id="rack-sec" class="hidden">
     <div id="rack-wrap">
       <div id="rack">
         <div id="playhead-col"><div id="playhead"></div></div>
@@ -199,7 +238,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="prize-sec" class="hidden">
     <p class="prize">The composition rated best by an independent panel wins a €50 gift card.</p>
 
     <div class="rowbtns">
@@ -209,7 +248,7 @@
 
   <section id="rating">
     <h2>Questionnaire</h2>
-    <p class="anchors">Move every slider before continuing.</p>
+    <p class="anchors" id="move-all">Move every slider before continuing.</p>
     <div id="own-sat"></div>
     <div id="own-vas-a"></div>
 
@@ -224,14 +263,23 @@
 
   <section id="others">
     <h2>Compositions by other people</h2>
-    <p class="sub">Listen to each song, then answer the three questions. Move every slider
-      before continuing — you cannot go back.</p>
+    <p class="sub" id="others-sub">Listen to each song, then answer the three questions.
+      Move every slider before continuing — you cannot go back.</p>
     <div id="piece-head">
       <button id="piece-play" class="navy">Play</button>
       <span class="pill navy" id="piece-count">1 of 11</span>
     </div>
     <div id="piece-dvs"></div>
     <div class="rowbtns"><button id="piece-next" disabled>Next</button></div>
+  </section>
+
+  <section id="background">
+    <h2>About you</h2>
+    <p class="anchors">Answer what you are comfortable answering. You may leave any
+      question blank. The two documents you saw at the start explain what we do with
+      this.</p>
+    <div id="background-fields"></div>
+    <div class="rowbtns"><button id="background-next">Finish</button></div>
   </section>
 
   <section id="thanks">
@@ -1097,12 +1145,77 @@ $("ruler").addEventListener("pointerdown", headDown);
 renderHead();
 window.addEventListener("resize", renderHead);
 
-const params = new URLSearchParams(location.search);
-state.pid = params.get("pid") || ("p-" + Math.random().toString(36).slice(2, 8));
+/* The task runs either on its own or inside JATOS. Under JATOS, jatos.js is served at
+   the study root and jatos.onLoad fires once; on its own the script 404s, window.jatos
+   is undefined, and everything below falls back to the query string. */
+const onJatos = typeof jatos !== "undefined";
 
-const c0 = params.get("cond");
-if (c0 && CONDITIONS[c0]) state.cond = c0;
-applyCondition(state.cond);
+/* Every question has to be answered in the real run, which is the one served through
+   JATOS. On the GitHub copy, which is only ever used to walk through the task, the
+   sliders are left optional so that a screen can be skipped past. Add ?require=1 there
+   to rehearse the study as participants will actually meet it. */
+const requireAll = onJatos || new URLSearchParams(location.search).get("require") === "1";
+
+/* disabled only while an answer is genuinely outstanding and we insist on it */
+function gated(complete) { return requireAll && !complete; }
+
+const params = new URLSearchParams(location.search);
+
+/* A JATOS study link may carry ?cond= and ?pid= of its own, which arrive separately. */
+function param(name) {
+  if (onJatos && jatos.urlQueryParameters && jatos.urlQueryParameters[name] != null) {
+    return String(jatos.urlQueryParameters[name]);
+  }
+  return params.get(name);
+}
+
+function setUp() {
+  const pid = param("pid");
+  state.pid = pid || (onJatos ? "jatos-" + jatos.studyResultId
+                              : "p-" + Math.random().toString(36).slice(2, 8));
+
+  /* With no condition in the link, assign one from the participant identifier, so that a
+     reload lands in the same arm rather than redrawing. */
+  const c0 = param("cond");
+  if (c0 && CONDITIONS[c0]) {
+    state.cond = c0;
+  } else {
+    const arms = Object.keys(CONDITIONS);
+    state.cond = arms[Math.floor(rngFrom(state.pid + ":arm")() * arms.length)];
+    log("condition_drawn", { condition: state.cond });
+  }
+  applyCondition(state.cond);
+  if (!requireAll) {
+    $("consent-next").disabled = false;
+    $("own-next").disabled = false;
+    $("move-all").textContent = "Answering is optional in this walkthrough.";
+    $("others-sub").textContent = "Listen to each song, then answer the three questions. "
+      + "Answering is optional in this walkthrough, and you cannot go back.";
+  }
+  log("session_start", { participant: state.pid, steps: STEPS, bars: BARS,
+                         subdiv: SUBDIV, jatos: onJatos, required: requireAll });
+}
+
+function payload() {
+  return {
+    participant: state.pid, condition: state.cond, bpm: state.bpm,
+    timbres: state.timbre, composition: snapshot(), events: state.log
+  };
+}
+
+/* Under JATOS the whole record is submitted and the study is closed; on its own there is
+   nowhere to send it, so the Copy log button stays as the way out. */
+function submit() {
+  if (!onJatos) return;
+  $("copylog").textContent = "Saving\u2026";
+  $("copylog").disabled = true;
+  jatos.endStudy(payload()).then(function () {
+    $("copylog").classList.add("hidden");
+  }).catch(function () {
+    $("copylog").disabled = false;
+    $("copylog").textContent = "Saving failed \u2014 copy the log instead";
+  });
+}
 
 $("play").addEventListener("click", () => state.playing ? stop() : start());
 
@@ -1220,7 +1333,36 @@ const PIECE_DVS = [
     lo: "not engaging at all", hi: "very engaging" }
 ];
 
-/* phase 1: the loop they just made */
+/* Asked at the end, so that nothing here colours how a participant answers about the
+   song itself. Wording follows our dance study, with musical training in place of dance
+   training; none of it is required. */
+const BACKGROUND = [
+  { id: "age",         q: "How old are you?", type: "number" },
+  { id: "gender",      q: "What is your gender?", type: "select",
+    options: ["Female", "Male", "Non-binary/Non-conforming", "Other",
+              "Prefer not to say"] },
+  { id: "country",     q: "What country do you currently live in?", type: "text" },
+  { id: "nationality", q: "What is your nationality?", type: "text" },
+  { id: "tongue",      q: "What is your mother tongue?", type: "text" },
+  { id: "training",    q: "Which best describes your level of musical training?",
+    type: "select",
+    options: ["No formal musical training", "Some musical training (beginner)",
+              "Intermediate musical training", "Advanced musical training",
+              "Professional or pre-professional musical training"] },
+  { id: "training_years",
+    q: "Approximately how many years of formal musical training have you completed?",
+    type: "number" },
+  { id: "practice_hours",
+    q: "On average, how many hours a week do you currently play or make music?",
+    type: "number" },
+  /* The only direct identifier we hold, and only if a participant wants the draw. It is
+     logged apart from the rest so that it never travels with the answers. */
+  { id: "email", separate: true, type: "email",
+    q: "If you would like to be entered for the \u20ac50 gift card, leave an email "
+       + "address. It is used only to contact the winner, and nothing else is linked to it." }
+];
+
+/* phase 1: the song they just made */
 
 let ownOrder = [], ownValues = Object.create(null), ownVas = Object.create(null),
     ownSugg = Object.create(null);
@@ -1234,8 +1376,8 @@ function refreshOwnNext() {
   const vas = Object.keys(ownVas).length;
   const sugg = Object.keys(ownSugg).length;
   const needSugg = suggestionsOffered() ? SUGGESTION_ITEMS.length : 0;
-  $("own-next").disabled = !(state.ratedOwn && answered === OWN_ITEMS.length
-                             && vas === OWN_VAS.length && sugg === needSugg);
+  $("own-next").disabled = gated(state.ratedOwn && answered === OWN_ITEMS.length
+                                 && vas === OWN_VAS.length && sugg === needSugg);
 }
 
 function buildOwnVas() {
@@ -1334,7 +1476,8 @@ function buildPieceDvs() {
     vasRow($("piece-dvs"), Object.assign({}, dv, { id: "piece-" + dv.id }),
       function (v) {
         pieceVals[dv.id] = v;
-        $("piece-next").disabled = Object.keys(pieceVals).length < PIECE_DVS.length;
+        $("piece-next").disabled = gated(
+          Object.keys(pieceVals).length >= PIECE_DVS.length);
       });
   }
 }
@@ -1363,7 +1506,7 @@ function loadPiece(i) {
   if (state.playing) stop();
   pieceIdx = i;
   resetPieceDvs();
-  $("piece-next").disabled = true;
+  $("piece-next").disabled = requireAll;
   $("piece-next").textContent = (i === order.length - 1) ? "Finish" : "Next";
   $("piece-count").textContent = (i + 1) + " of " + order.length;
   $("piece-play").textContent = "Play";
@@ -1376,7 +1519,7 @@ $("piece-play").addEventListener("click", () => {
 });
 
 $("piece-next").addEventListener("click", () => {
-  if (Object.keys(pieceVals).length < PIECE_DVS.length) return;
+  if (requireAll && Object.keys(pieceVals).length < PIECE_DVS.length) return;
   log("rating_other", {
     piece: order[pieceIdx].id, index: pieceIdx, ratings: Object.assign({}, pieceVals)
   });
@@ -1385,14 +1528,72 @@ $("piece-next").addEventListener("click", () => {
   } else {
     if (state.playing) stop();
     $("others").classList.remove("show");
-    $("thanks").classList.add("show");
     log("rating_phase_end", {});
+    $("background").classList.add("show");
+    $("background").scrollIntoView({ behavior: "smooth", block: "start" });
   }
+});
+
+function buildBackground() {
+  const host = $("background-fields");
+  for (const f of BACKGROUND) {
+    const wrap = document.createElement("div");
+    wrap.className = "field";
+    const lab = document.createElement("label");
+    lab.textContent = f.q; lab.htmlFor = "bg-" + f.id;
+    let inp;
+    if (f.type === "select") {
+      inp = document.createElement("select");
+      const blank = document.createElement("option");
+      blank.value = ""; blank.textContent = "\u2014";
+      inp.appendChild(blank);
+      for (const o of f.options) {
+        const op = document.createElement("option");
+        op.value = o; op.textContent = o; inp.appendChild(op);
+      }
+    } else {
+      inp = document.createElement("input");
+      inp.type = f.type;
+      if (f.type === "number") { inp.min = "0"; inp.step = "1"; }
+    }
+    inp.id = "bg-" + f.id;
+    wrap.append(lab, inp);
+    host.appendChild(wrap);
+  }
+}
+
+$("consent-box").addEventListener("change", function () {
+  $("consent-next").disabled = gated(this.checked);
+});
+
+$("consent-next").addEventListener("click", () => {
+  if (requireAll && !$("consent-box").checked) return;
+  log("consent", { given: true });
+  $("consent").classList.add("hidden");
+  for (const id of ["compose-sec", "rack-sec", "prize-sec"]) {
+    $(id).classList.remove("hidden");
+  }
+  $("compose-sec").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+$("background-next").addEventListener("click", () => {
+  const answers = Object.create(null);
+  for (const f of BACKGROUND) {
+    if (!f.separate) answers[f.id] = $("bg-" + f.id).value;
+  }
+  log("background", answers);
+  const email = $("bg-email").value.trim();
+  if (email) log("prize_contact", { email: email });
+  submit();
+  $("background").classList.remove("show");
+  $("thanks").classList.add("show");
+  $("thanks").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 buildOwnVas();
 buildOwnItems();
 buildPieceDvs();
+buildBackground();
 
 $("finish").addEventListener("click", () => {
   if (state.finished) return;
@@ -1407,12 +1608,8 @@ $("finish").addEventListener("click", () => {
 });
 
 $("copylog").addEventListener("click", async () => {
-  const payload = JSON.stringify({
-    participant: state.pid, condition: state.cond, bpm: state.bpm,
-    timbres: state.timbre, composition: snapshot(), events: state.log
-  }, null, 1);
   try {
-    await navigator.clipboard.writeText(payload);
+    await navigator.clipboard.writeText(JSON.stringify(payload(), null, 1));
     $("copylog").textContent = "Copied";
     setTimeout(() => { $("copylog").textContent = "Copy log"; }, 1600);
   } catch (e) {
@@ -1431,7 +1628,7 @@ function snapshot() {
   return out;
 }
 
-log("session_start", { participant: state.pid, steps: STEPS, bars: BARS, subdiv: SUBDIV });
+if (onJatos) { jatos.onLoad(setUp); } else { setUp(); }
 </script>
 </body>
 </html>
