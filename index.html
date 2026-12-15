@@ -1255,6 +1255,17 @@ function setUp() {
   $("bpm").textContent = state.bpm + " BPM";
   log("tempo_seeded", { value: state.bpm });
 
+  /* Likewise the sounds, which all opened on the first option in the list. */
+  const drawnTimbres = {};
+  for (const tr of TRACKS) {
+    const keys = Object.keys(tr.timbres);
+    const k = keys[Math.floor(rngFrom(state.pid + ":timbre:" + tr.id)() * keys.length)];
+    state.timbre[tr.id] = k;
+    $("tim-" + tr.id).value = k;
+    drawnTimbres[tr.id] = k;
+  }
+  log("timbres_seeded", drawnTimbres);
+
   if (!requireAll) {
     $("consent-next").disabled = false;
     $("own-next").disabled = false;
