@@ -172,10 +172,42 @@
   .dv { padding: 13px 0; border-top: 1px solid var(--line); }
   .dv.cont { border-top: 0; padding-top: 0; }
   .dv > p { margin: 0 0 8px; font-size: 14px; }
-  input[type=range].vas { width: 100%; max-width: 440px; display: block; }
+  /* A plain line with a handle, rather than the browser's filled slider: a fill that
+     stops halfway is itself a reading of the midpoint, which is the cue we are trying
+     not to give before the scale has been touched. */
+  input[type=range].vas { width: 100%; max-width: 440px; display: block;
+                          margin-left: auto; margin-right: auto;
+                          -webkit-appearance: none; appearance: none;
+                          background: transparent; height: 18px; }
+  input[type=range].vas::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
+                                                         background: var(--line); }
+  input[type=range].vas::-moz-range-track { height: 6px; border-radius: 3px;
+                                            background: var(--line); }
+  input[type=range].vas::-moz-range-progress { background: transparent; }
+  input[type=range].vas::-webkit-slider-thumb { -webkit-appearance: none; appearance: none;
+      width: 16px; height: 16px; margin-top: -5px; border-radius: 50%;
+      background: var(--accent); border: 2px solid #fff; cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+  input[type=range].vas::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%;
+      background: var(--accent); border: 2px solid #fff; cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+  .dv > p { max-width: 440px; margin-left: auto; margin-right: auto; }
   .vas-ends { display: flex; justify-content: space-between; font-size: 11px;
-              color: var(--muted); margin-top: 3px; max-width: 440px; }
-  .untouched .vas { opacity: .55; }
+              color: var(--muted); margin-top: 3px; max-width: 440px;
+              margin-left: auto; margin-right: auto; }
+  /* No handle at all until the scale is touched, so nobody reads the midpoint as an
+     answer already given and the distribution does not pile up there. */
+  .untouched input[type=range].vas::-webkit-slider-thumb { opacity: 0; }
+  .untouched input[type=range].vas::-moz-range-thumb { opacity: 0; }
+
+  /* progress across the whole study */
+  #progress { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; }
+  #progress-track { flex: 1; height: 6px; background: var(--line); border-radius: 3px;
+                    overflow: hidden; }
+  #progress-bar { height: 100%; width: 0; background: var(--accent); border-radius: 3px;
+                  transition: width .35s ease; }
+  #progress-label { font-size: 11px; font-weight: 700; letter-spacing: .05em;
+                    text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
   #footer { display: flex; width: 100%; justify-content: center; background: var(--navy);
             margin-top: auto; padding: 6px; color: #fff; }
@@ -197,11 +229,18 @@
 
 <main>
 
+  <div id="progress">
+    <div id="progress-track"><div id="progress-bar"></div></div>
+    <span id="progress-label">Consent</span>
+  </div>
+
   <section id="consent">
     <h2>Before you start</h2>
     <p>In this study you will compose a short piece of music in your browser, and then
       answer some questions about what you made, about a few pieces made by other people,
       and about yourself. It takes about 20 minutes.</p>
+    <p><b>Please use a computer.</b> The step sequencer needs a wide screen and does not
+      fit a phone.</p>
     <p>Participation is voluntary and you can withdraw your consent to participate at any
       time. Your answers will be kept anonymous. We follow data protection policies as
       defined by the University of Jyv&auml;skyl&auml; to keep your data private.</p>
@@ -252,10 +291,9 @@
     <div id="own-sat"></div>
     <div id="own-vas-a"></div>
 
-    <div id="own-sugg-sec"><div id="own-sugg"></div></div>
-
     <p class="anchors">Now say how far you agree with each statement about the song you
       just made.</p>
+    <div id="own-sugg-sec"><div id="own-sugg"></div></div>
     <div id="own-items"></div>
 
     <div class="rowbtns"><button id="own-next" disabled>Continue</button></div>
@@ -1055,10 +1093,14 @@ function countNotes(tr) {
   return n;
 }
 
+/* The order the bank is walked through, drawn per participant in setUp so that two
+   people do not meet the ten patterns in the same sequence. */
+const bankOrder = {};
+
 function suggest(tr) {
   if (state.finished) return;
   audio();
-  const bank = BANK[tr.id];
+  const bank = bankOrder[tr.id] || BANK[tr.id];
   const pick = bank[state.bankPos[tr.id] % bank.length];
   state.bankPos[tr.id]++;
 
@@ -1126,7 +1168,7 @@ function applyCondition(c) {
     const on = avail.indexOf(tr.id) !== -1;
     btn.disabled = !on || state.finished;
     btn.style.visibility = on ? "visible" : "hidden";
-    $("hint-" + tr.id).textContent = on ? "" : "manual only";
+    $("hint-" + tr.id).textContent = "";
     $("hint-" + tr.id).style.visibility = "visible";
     $("clr-" + tr.id).disabled = state.finished;
   }
@@ -1169,6 +1211,13 @@ function param(name) {
   return params.get(name);
 }
 
+/* One bar across the whole study. The weights are rough shares of the time each
+   phase takes, so the bar does not stall during the eleven pieces. */
+function progress(pct, label) {
+  $("progress-bar").style.width = Math.max(0, Math.min(100, pct)) + "%";
+  $("progress-label").textContent = label;
+}
+
 function setUp() {
   const pid = param("pid");
   state.pid = pid || (onJatos ? "jatos-" + jatos.studyResultId
@@ -1185,6 +1234,20 @@ function setUp() {
     log("condition_drawn", { condition: state.cond });
   }
   applyCondition(state.cond);
+
+  /* Both of these were fixed, so every participant opened on the same drum pattern and
+     met the suggestions in the same order. Drawn from the participant identifier, so a
+     reload reproduces the session rather than redrawing it. */
+  for (const tr of TRACKS) {
+    bankOrder[tr.id] = shuffled(BANK[tr.id], rngFrom(state.pid + ":bank:" + tr.id));
+  }
+  const drums = TRACKS.find(function (t) { return t.drum; });
+  const opener = bankOrder[drums.id][0];
+  state.notes[drums.id] = [0, 1, 2].map(function () { return new Uint8Array(STEPS); });
+  for (const [st, lane] of opener.notes) state.notes[drums.id][lane][st] = 1;
+  paintTrack(drums);
+  log("drums_seeded", { pattern: opener.id });
+
   if (!requireAll) {
     $("consent-next").disabled = false;
     $("own-next").disabled = false;
@@ -1194,6 +1257,7 @@ function setUp() {
   }
   log("session_start", { participant: state.pid, steps: STEPS, bars: BARS,
                          subdiv: SUBDIV, jatos: onJatos, required: requireAll });
+  progress(0, "Consent");
 }
 
 function payload() {
@@ -1311,10 +1375,10 @@ const OWN_VAS = [
    that is compared across the three conditions, and are read within the two that
    offer suggestions. */
 const SUGGESTION_ITEMS = [
-  { id: "ease",        q: "The suggestion buttons made my creation process",
-    lo: "much harder", mid: "no difference", hi: "much easier" },
-  { id: "enjoyment",   q: "The suggestion buttons made my creation process",
-    lo: "very unenjoyable", mid: "", hi: "very enjoyable" },
+  { id: "ease",        q: "The suggestion buttons made my creation process easier",
+    lo: AGREE_LO, hi: AGREE_HI },
+  { id: "enjoyment",   q: "The suggestion buttons made my creation process more enjoyable",
+    lo: AGREE_LO, hi: AGREE_HI },
   { id: "replaceable",
     q: "I could have achieved the same result without the suggestion buttons",
     lo: AGREE_LO, hi: AGREE_HI }
@@ -1341,8 +1405,10 @@ const BACKGROUND = [
   { id: "gender",      q: "What is your gender?", type: "select",
     options: ["Female", "Male", "Non-binary/Non-conforming", "Other",
               "Prefer not to say"] },
+  { id: "gender_other", q: "How would you describe it?", type: "text",
+    showIf: { field: "gender", value: "Other" } },
   { id: "country",     q: "What country do you currently live in?", type: "text" },
-  { id: "nationality", q: "What is your nationality?", type: "text" },
+  { id: "birth_country", q: "What country were you born in?", type: "text" },
   { id: "tongue",      q: "What is your mother tongue?", type: "text" },
   { id: "training",    q: "Which best describes your level of musical training?",
     type: "select",
@@ -1498,6 +1564,7 @@ function startOthers() {
   $("rating").classList.remove("show");
   $("others").classList.add("show");
   log("rating_phase_start", { pieces: order.map(p => p.id), seed: state.pid });
+  progress(45, "Listening");
   loadPiece(0);
   $("others").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -1509,6 +1576,7 @@ function loadPiece(i) {
   $("piece-next").disabled = requireAll;
   $("piece-next").textContent = (i === order.length - 1) ? "Finish" : "Next";
   $("piece-count").textContent = (i + 1) + " of " + order.length;
+  progress(45 + 40 * (i / order.length), "Song " + (i + 1) + " of " + order.length);
   $("piece-play").textContent = "Play";
   log("piece_shown", { piece: order[i].id, index: i });
 }
@@ -1529,6 +1597,7 @@ $("piece-next").addEventListener("click", () => {
     if (state.playing) stop();
     $("others").classList.remove("show");
     log("rating_phase_end", {});
+    progress(88, "About you");
     $("background").classList.add("show");
     $("background").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -1558,6 +1627,17 @@ function buildBackground() {
     }
     inp.id = "bg-" + f.id;
     wrap.append(lab, inp);
+    /* a follow-up that only makes sense after a particular answer stays out of the way
+       until that answer is given */
+    if (f.showIf) {
+      wrap.classList.add("hidden");
+      const owner = $("bg-" + f.showIf.field);
+      if (owner) {
+        owner.addEventListener("change", function () {
+          wrap.classList.toggle("hidden", owner.value !== f.showIf.value);
+        });
+      }
+    }
     host.appendChild(wrap);
   }
 }
@@ -1573,6 +1653,7 @@ $("consent-next").addEventListener("click", () => {
   for (const id of ["compose-sec", "rack-sec", "prize-sec"]) {
     $(id).classList.remove("hidden");
   }
+  progress(8, "Composing");
   $("compose-sec").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
@@ -1586,6 +1667,7 @@ $("background-next").addEventListener("click", () => {
   if (email) log("prize_contact", { email: email });
   submit();
   $("background").classList.remove("show");
+  progress(100, "Done");
   $("thanks").classList.add("show");
   $("thanks").scrollIntoView({ behavior: "smooth", block: "start" });
 });
@@ -1603,6 +1685,7 @@ $("finish").addEventListener("click", () => {
   $("finish").disabled = true;
   for (const tr of TRACKS) { $("ai-" + tr.id).disabled = true; $("clr-" + tr.id).disabled = true; }
   unmuteAll();
+  progress(30, "Questionnaire");
   $("rating").classList.add("show");
   $("rating").scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
