@@ -1248,6 +1248,13 @@ function setUp() {
   paintTrack(drums);
   log("drums_seeded", { pattern: opener.id });
 
+  /* The tempo opened at 96 for everyone, which is one more thing every session had in
+     common. Drawn over the range the seed pieces span, well inside the slider's 60-250. */
+  state.bpm = 80 + Math.floor(rngFrom(state.pid + ":bpm")() * 61);   // 80-140
+  $("tempo").value = state.bpm;
+  $("bpm").textContent = state.bpm + " BPM";
+  log("tempo_seeded", { value: state.bpm });
+
   if (!requireAll) {
     $("consent-next").disabled = false;
     $("own-next").disabled = false;
