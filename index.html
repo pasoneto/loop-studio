@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MMBB Loop Studio</title>
 <script src="jatos.js"></script>
-<meta name="claude:search" content="A four-bar loop sequencer for a music-psychology experiment at the MMBB Centre of Excellence. Four stacked tracks (drums, bass, piano, melody) on a 32-step grid with a moving playhead; you click cells to place notes, pick timbres, change tempo, and on some tracks press an AI suggestion button. It styles itself after the MMBB battery site: white cards, orange accent, navy footer. Similar to a simplified step sequencer, drum machine or piano-roll toy.">
+<meta name="claude:search" content="A four-bar loop sequencer for a music-psychology experiment at the MMBB Centre of Excellence. Four stacked tracks (drums, bass, piano, melody) on a 32-step grid with a moving playhead; you click cells to place notes, pick timbres, change tempo, and on some tracks press a suggestion button. It styles itself after the MMBB battery site: white cards, orange accent, navy footer. Similar to a simplified step sequencer, drum machine or piano-roll toy.">
 <style>
   /* MMBB battery look: white page, logo header with a soft shadow, rounded shadowed
      cards, orange accent, navy footer. Single theme on purpose — it has to match the
@@ -69,9 +69,9 @@
   /* ---- track rack ---- */
   #rack-wrap { overflow-x: auto; }
   #rack {
-    min-width: 760px;
+    min-width: 786px;
     display: grid;
-    grid-template-columns: 148px 40px minmax(0, 1fr) 124px;
+    grid-template-columns: 148px 40px minmax(0, 1fr) 150px;
     gap: 10px 14px;
     align-items: stretch;
     position: relative;
@@ -122,13 +122,15 @@
 
   .tact { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
   .tact .hint { font-size: 11px; color: var(--muted); text-align: center; min-height: 13px; }
+  /* the suggestion button carries the provenance label, which is too long for one line */
+  .tact button.sugg { white-space: normal; line-height: 1.3; padding: 7px 10px; }
   .tact button.ghost { background: #fff; color: var(--accent-text); border: 1px solid var(--line); }
   .tact button.ghost:hover { border-color: var(--accent); }
   .tact button.ghost:disabled { color: #a8aeb8; border-color: var(--line); background: #fff; }
 
   /* overlay sits outside the grid flow: left clears the 148px name and 40px note
-     columns plus two 14px gaps, right clears the 124px action column plus one */
-  #playhead-col { position: absolute; left: 216px; right: 138px; top: 0; bottom: 0; pointer-events: none; }
+     columns plus two 14px gaps, right clears the 150px action column plus one */
+  #playhead-col { position: absolute; left: 216px; right: 164px; top: 0; bottom: 0; pointer-events: none; }
   #playhead { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--accent-text);
               left: 0; opacity: 0; box-shadow: 0 0 6px 1px rgba(250,100,0,.45);
               pointer-events: auto; cursor: grab; touch-action: none; }
@@ -588,12 +590,24 @@ const CONDITIONS = {
   high: ["drums", "bass", "piano", "melody"]
 };
 
+/* What a participant is told the suggestions are. The patterns behind the button are the
+   same bank either way and are served in the same order, so this label is the only thing
+   that differs: any gap between the two arms in how often the button is pressed, whether
+   the pattern is kept, and how the result is rated, is bias about the source rather than
+   a difference in the music. Crossed with CONDITIONS, so it is read within low and high
+   and means nothing in solo, where no button is shown. */
+const SOURCES = {
+  ai:    "AI-generated suggestions",
+  human: "Human-generated suggestions"
+};
+
 /* ===================== state ===================== */
 
 const $ = id => document.getElementById(id);
 
 const state = {
   cond: "low",
+  source: "ai",      // which label the suggestion buttons carry
   pid: null,
   bpm: 96,
   playing: false,
@@ -929,12 +943,13 @@ function buildRack() {
       notecol.appendChild(nn);
     }
 
-    /* AI suggestion + clear */
+    /* suggestion + clear */
     const act = document.createElement("div");
     act.className = "tact";
     const btn = document.createElement("button");
     btn.id = "ai-" + tr.id;
-    btn.textContent = "AI suggestion";
+    btn.className = "sugg";
+    btn.textContent = SOURCES[state.source];
     btn.addEventListener("click", () => suggest(tr));
     const clr = document.createElement("button");
     clr.id = "clr-" + tr.id;
@@ -1111,7 +1126,8 @@ function suggest(tr) {
     const a = state.notes[tr.id]; a.fill(-1);
     for (const [s, d] of pick.notes) a[s] = d;
   }
-  log("ai_suggest", { track: tr.id, pattern: pick.id, nth: state.bankPos[tr.id] });
+  log("ai_suggest", { track: tr.id, pattern: pick.id, nth: state.bankPos[tr.id],
+                      source: state.source });
   paintTrack(tr);
 }
 
@@ -1175,6 +1191,14 @@ function applyCondition(c) {
   log("condition_set", { condition: c, ai_tracks: avail.slice() });
 }
 
+/* Nothing but the wording changes here: the bank, its order and the button's behaviour
+   are identical in both arms. */
+function applySource(s) {
+  state.source = s;
+  for (const tr of TRACKS) $("ai-" + tr.id).textContent = SOURCES[s];
+  log("source_set", { source: s, label: SOURCES[s] });
+}
+
 /* ===================== wiring ===================== */
 
 buildRack();
@@ -1235,6 +1259,18 @@ function setUp() {
   }
   applyCondition(state.cond);
 
+  /* The label the suggestions are given, drawn the same way and from its own namespace so
+     that it is independent of the arm a participant lands in. */
+  const s0 = param("src");
+  if (s0 && SOURCES[s0]) {
+    state.source = s0;
+  } else {
+    const labels = Object.keys(SOURCES);
+    state.source = labels[Math.floor(rngFrom(state.pid + ":src")() * labels.length)];
+    log("source_drawn", { source: state.source });
+  }
+  applySource(state.source);
+
   /* Both of these were fixed, so every participant opened on the same drum pattern and
      met the suggestions in the same order. Drawn from the participant identifier, so a
      reload reproduces the session rather than redrawing it. */
@@ -1280,7 +1316,7 @@ function setUp() {
 
 function payload() {
   return {
-    participant: state.pid, condition: state.cond, bpm: state.bpm,
+    participant: state.pid, condition: state.cond, source: state.source, bpm: state.bpm,
     timbres: state.timbre, composition: snapshot(), events: state.log
   };
 }
