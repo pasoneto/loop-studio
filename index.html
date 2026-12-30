@@ -1342,14 +1342,21 @@ function deviceSetup() {
 let record = null;      // null on a testing link
 
 function startVisit() {
-  const earlier = record ? record.visits.slice() : [];
+  /* JATOS keeps the session through a reload, so the same session again is this visit
+     continued and not another one. Copied, so that finishing cannot alter the history. */
+  const same = record ? record.visits.find(v => v.session === state.session) : null;
+  if (same) same.reloads = (same.reloads || 0) + 1;
+  const earlier = record ? record.visits.filter(v => v !== same)
+                                        .map(v => Object.assign({}, v)) : [];
   state.visit = {
-    session: state.session, number: record ? record.count + 1 : null,
+    session: state.session, number: record ? record.count + (same ? 0 : 1) : null,
+    reloads: same ? same.reloads : 0,
     earlier: earlier, completed_before: earlier.some(v => v.done),
     testing_link: !record, device: deviceSetup()
   };
   log("visit", state.visit);
   if (!record) return;
+  if (same) { writeRecord(record); return; }
   record.count++;
   /* the last ten, to stay well inside the 4 KB a cookie may hold; a finished visit is
      never the one dropped while an unfinished one could go instead */
