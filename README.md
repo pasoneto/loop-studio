@@ -14,21 +14,24 @@ Audio API.
 
 ## Conditions
 
-Set with URL parameters:
+The plain link draws each participant into one of four cells: assistance (`low`, `high`)
+crossed with the source the suggestions are attributed to (`ai`, `human`). The draw and a
+random id are kept in a cookie, so a reload or a later visit is the same participant in
+the same cell.
 
-| URL | AI available on |
+For testing, a cell can be forced with URL parameters. Such a link ignores the cookie:
+
+| Parameter | Values |
 |---|---|
-| `?cond=solo` | nothing (manual) |
-| `?cond=low` | drums only |
-| `?cond=high` | drums, bass, piano, melody |
-
-`?pid=` sets the participant id, which also seeds the order in which the pieces
-are presented in the rating phase. Omit it and one is generated.
+| `cond` | `low` (drums only), `high` (all four tracks), `solo` (no suggestions, never drawn) |
+| `src` | `ai`, `human` |
+| `pid` | any participant id, which also seeds every random order |
 
 ## Data
 
 `Copy log` on the finish screen puts the full event stream and the final
-composition on the clipboard as JSON. Session logs are kept outside this
+composition on the clipboard as JSON. `participant` is the person and `session` the run;
+`visit` holds earlier runs on the same browser and the device details. Session logs are kept outside this
 repository.
 
 ---

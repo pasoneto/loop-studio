@@ -246,6 +246,9 @@
     <p>Participation is voluntary and you can withdraw your consent to participate at any
       time. Your answers will be kept anonymous. We follow data protection policies as
       defined by the University of Jyv&auml;skyl&auml; to keep your data private.</p>
+    <p>If you agree to participate, we save a random ID in a cookie on this browser and
+      record basic details of your setup (browser, type of computer, processor, memory,
+      screen, language and time zone). We use these only to tell whether the same person has taken part more than once.</p>
     <p>You may review the research notification and the privacy notice for this research
       below, and provide your consent to continue at the bottom of this page.</p>
     <p class="forms">
@@ -263,6 +266,7 @@
   <section id="compose-sec" class="hidden">
     <h2>Four-bar song</h2>
     <p class="sub">Click a square to place a note, click it again to remove it, or drag it anywhere else on the same track. Drag the orange line, or click the bar ruler, to move the playhead — the song carries on from wherever you leave it.</p>
+    <p class="sub" id="sugg-help"></p>
 
     <div id="transport">
       <button id="play" class="navy">Play</button>
@@ -381,16 +385,16 @@ const TRACKS = [
    track across three density bands. The drum bank is unchanged and still hand-written. */
 const BANK = {
   melody: [
-    { id: "mel-01", notes: [[8,2],[10,4],[11,2],[12,3],[24,2],[26,0],[29,1],[30,3],[31,2]] },
-    { id: "mel-02", notes: [[3,4],[4,2],[5,1],[6,4],[7,2],[12,4],[14,7],[16,4],[17,6],[18,1],[20,3],[22,1],[24,0],[25,4],[27,1],[28,2]] },
-    { id: "mel-03", notes: [[0,2],[1,3],[2,4],[3,7],[6,4],[8,4],[9,2],[12,0],[14,5],[16,2],[17,3],[18,4],[19,7],[22,4],[25,3],[26,2]] },
-    { id: "mel-04", notes: [[0,2],[3,4],[4,4],[8,4],[10,2],[12,4],[16,2],[19,4],[20,4],[24,7],[25,2],[26,1],[27,0],[28,3],[29,0],[30,4]] },
-    { id: "mel-05", notes: [[2,3],[4,0],[6,5],[7,1],[8,0],[9,1],[12,2],[14,4],[15,7],[18,3],[20,0],[22,5],[23,1],[24,4],[28,7],[29,2],[31,2]] },
-    { id: "mel-06", notes: [[1,4],[4,7],[5,7],[6,4],[14,5],[15,4],[16,1],[18,1],[20,4],[21,1],[22,3],[23,0],[24,0],[26,4],[27,1],[28,2],[30,0]] },
-    { id: "mel-07", notes: [[0,2],[1,0],[2,6],[5,2],[6,5],[7,7],[8,7],[10,2],[12,6],[13,4],[15,2],[16,6],[19,6],[20,1],[24,0],[26,2],[28,4]] },
-    { id: "mel-08", notes: [[0,4],[4,4],[6,7],[8,4],[9,2],[14,1],[15,4],[17,6],[18,1],[22,5],[23,3],[24,4],[25,4],[26,3],[27,4],[28,2],[30,0]] },
-    { id: "mel-09", notes: [[0,3],[2,4],[4,2],[5,4],[7,2],[8,0],[12,0],[14,4],[16,3],[18,4],[20,2],[21,4],[23,2],[24,4],[29,5],[30,6],[31,0]] },
-    { id: "mel-10", notes: [[0,4],[4,2],[5,1],[6,4],[7,4],[10,4],[11,6],[12,7],[13,5],[14,3],[16,4],[17,4],[22,6],[27,7],[28,4],[29,4],[30,2]] }
+    { id: "mel-01", notes: [[1,7],[3,2],[4,4],[6,6],[8,7],[13,2],[16,1],[20,6],[24,2],[26,3],[27,4],[30,2]] },
+    { id: "mel-02", notes: [[0,7],[6,3],[7,2],[8,4],[9,2],[10,0],[12,0],[13,4],[14,7],[16,5],[18,4],[21,3],[22,4],[23,2],[28,0]] },
+    { id: "mel-03", notes: [[0,4],[2,4],[10,4],[12,7],[15,1],[16,6],[17,6],[18,7],[19,6],[20,1],[25,3],[26,1],[27,0],[28,4],[30,1],[31,4]] },
+    { id: "mel-04", notes: [[0,2],[1,4],[2,2],[6,2],[7,4],[8,2],[10,6],[12,4],[14,4],[15,4],[16,1],[20,4],[25,2],[28,4],[30,2],[31,4]] },
+    { id: "mel-05", notes: [[4,7],[6,3],[7,5],[8,6],[9,7],[12,2],[15,2],[16,4],[18,1],[19,1],[22,2],[23,1],[24,2],[26,0],[27,4],[28,2],[29,4]] },
+    { id: "mel-06", notes: [[0,6],[2,3],[3,4],[4,4],[5,4],[8,4],[10,4],[14,2],[16,0],[18,0],[19,4],[20,5],[21,4],[22,1],[24,0],[26,2],[28,0]] },
+    { id: "mel-07", notes: [[0,4],[1,3],[4,4],[6,4],[8,4],[10,4],[12,7],[13,6],[14,7],[16,4],[19,1],[20,4],[22,1],[23,4],[24,2],[28,0],[30,2]] },
+    { id: "mel-08", notes: [[0,7],[2,2],[4,2],[5,3],[6,1],[7,2],[8,1],[11,0],[12,4],[15,4],[16,1],[18,4],[19,2],[21,1],[22,6],[26,7],[29,4]] },
+    { id: "mel-09", notes: [[0,2],[4,6],[7,4],[8,2],[10,2],[12,2],[17,0],[18,5],[20,6],[21,5],[22,4],[25,4],[26,5],[27,4],[28,2],[30,5],[31,4]] },
+    { id: "mel-10", notes: [[0,4],[2,2],[5,4],[6,7],[9,7],[10,6],[11,3],[12,2],[16,6],[19,7],[24,4],[26,5],[27,6],[28,7],[29,1],[30,2],[31,2]] }
   ],
   piano: [
     { id: "pno-01", notes: [[0,0],[2,1],[4,2],[7,5],[10,2],[11,4],[12,4],[16,6],[22,4],[24,4],[28,7]] },
@@ -589,6 +593,8 @@ const CONDITIONS = {
   low:  ["drums"],
   high: ["drums", "bass", "piano", "melody"]
 };
+/* The arms a participant can be drawn into. Solo is reachable only with ?cond=solo. */
+const DRAWN = ["low", "high"];
 
 /* What a participant is told the suggestions are. The patterns behind the button are the
    same bank either way and are served in the same order, so this label is the only thing
@@ -601,6 +607,10 @@ const SOURCES = {
   human: "Human-generated suggestions"
 };
 
+/* Who the instructions above the grid say composed the patterns. The rest of the
+   explanation is word for word the same in both arms. */
+const SOURCE_MAKERS = { ai: "an AI", human: "a person" };
+
 /* ===================== state ===================== */
 
 const $ = id => document.getElementById(id);
@@ -609,6 +619,8 @@ const state = {
   cond: "low",
   source: "ai",      // which label the suggestion buttons carry
   pid: null,
+  session: null,     // this run of the task; pid is the person, across runs
+  visit: null,       // earlier runs and the device, filled in at consent
   bpm: 96,
   playing: false,
   finished: false,
@@ -1111,12 +1123,16 @@ function countNotes(tr) {
 /* The order the bank is walked through, drawn per participant in setUp so that two
    people do not meet the ten patterns in the same sequence. */
 const bankOrder = {};
+/* Where in bankOrder the walk starts. The drums open on bankOrder[0], so their first
+   press served the pattern already on screen: nothing changed, yet it was logged as a
+   suggestion. Their walk starts at [1]; bankPos still counts presses, so nth is unchanged. */
+const bankStart = {};
 
 function suggest(tr) {
   if (state.finished) return;
   audio();
   const bank = bankOrder[tr.id] || BANK[tr.id];
-  const pick = bank[state.bankPos[tr.id] % bank.length];
+  const pick = bank[(state.bankPos[tr.id] + (bankStart[tr.id] || 0)) % bank.length];
   state.bankPos[tr.id]++;
 
   if (tr.drum) {
@@ -1189,6 +1205,22 @@ function applyCondition(c) {
     $("clr-" + tr.id).disabled = state.finished;
   }
   log("condition_set", { condition: c, ai_tracks: avail.slice() });
+  explainSuggestions();
+}
+
+/* Tells participants what the button does. Follows both factors: the tracks that carry a
+   button, and who the patterns are attributed to. Hidden in Solo, which has no button. */
+function explainSuggestions() {
+  const avail = CONDITIONS[state.cond];
+  $("sugg-help").classList.toggle("hidden", avail.length === 0);
+  const where = avail.length === TRACKS.length ? "Every track"
+    : "The " + TRACKS.filter(t => avail.indexOf(t.id) !== -1)
+                     .map(t => t.name.toLowerCase()).join(" and ") + " track";
+  $("sugg-help").textContent = where + " has a button called \u201c" + SOURCES[state.source]
+    + "\u201d. Click it to fill the track with a pattern composed by "
+    + SOURCE_MAKERS[state.source] + ", and click it again to get a different one. Each "
+    + "click replaces whatever is on that track. You can change the pattern as you like, "
+    + "and you do not have to use the button.";
 }
 
 /* Nothing but the wording changes here: the bank, its order and the button's behaviour
@@ -1197,6 +1229,7 @@ function applySource(s) {
   state.source = s;
   for (const tr of TRACKS) $("ai-" + tr.id).textContent = SOURCES[s];
   log("source_set", { source: s, label: SOURCES[s] });
+  explainSuggestions();
 }
 
 /* ===================== wiring ===================== */
@@ -1242,19 +1275,115 @@ function progress(pct, label) {
   $("progress-label").textContent = label;
 }
 
+/* ---- who this is ----
+
+   A random identifier and the arm drawn for it are kept in a cookie, so a reload or a
+   later visit on the same browser is the same participant in the same condition. The
+   record also lists the visits so far, since a session that is abandoned is never
+   submitted and would otherwise leave no trace. Written only once consent is given. A
+   copy goes to localStorage, which survives where cookies are refused. A link that
+   sets ?pid=, ?cond= or ?src= is for testing: it neither reads the record nor writes it. */
+const STORE = "loop_studio";
+
+function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)),
+                    b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function readRecord() {
+  const tries = [
+    () => decodeURIComponent((document.cookie.split("; ")
+            .find(c => c.indexOf(STORE + "=") === 0) || "").slice(STORE.length + 1)),
+    () => localStorage.getItem(STORE)
+  ];
+  for (const get of tries) {
+    try {
+      const rec = JSON.parse(get());
+      if (rec && rec.pid && CONDITIONS[rec.cond] && SOURCES[rec.source]
+          && Array.isArray(rec.visits)) return rec;
+    } catch (e) { /* absent, refused or damaged: try the next */ }
+  }
+  return null;
+}
+
+function writeRecord(rec) {
+  const text = JSON.stringify(rec);
+  try {
+    document.cookie = STORE + "=" + encodeURIComponent(text)
+      + "; path=/; max-age=31536000; SameSite=Lax"
+      + (location.protocol === "https:" ? "; Secure" : "");
+  } catch (e) { /* cookies refused */ }
+  try { localStorage.setItem(STORE, text); } catch (e) { /* storage refused */ }
+}
+
+/* What the browser says about the machine it runs on. The hash is over the fields that
+   stay put between visits, so that somebody who cleared their cookies or opened a private
+   window can still be spotted. It is a hint and not an identity: two people on the same
+   model of computer can share one, and a browser update changes it. */
+function deviceSetup() {
+  const n = navigator, sc = window.screen;
+  const fixed = {
+    user_agent: n.userAgent, platform: n.platform || "",
+    languages: (n.languages || [n.language]).join(","),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
+    screen: sc.width + "x" + sc.height, color_depth: sc.colorDepth,
+    cores: n.hardwareConcurrency || null, memory_gb: n.deviceMemory || null,
+    touch_points: n.maxTouchPoints || 0
+  };
+  const rnd = rngFrom(JSON.stringify(fixed));
+  const hash = [0, 1].map(() => Math.floor(rnd() * 4294967296)
+                                    .toString(16).padStart(8, "0")).join("");
+  return Object.assign({ hash: hash }, fixed, {
+    window: window.innerWidth + "x" + window.innerHeight,
+    pixel_ratio: window.devicePixelRatio || 1
+  });
+}
+
+let record = null;      // null on a testing link
+
+function startVisit() {
+  const earlier = record ? record.visits.slice() : [];
+  state.visit = {
+    session: state.session, number: record ? record.count + 1 : null,
+    earlier: earlier, completed_before: earlier.some(v => v.done),
+    testing_link: !record, device: deviceSetup()
+  };
+  log("visit", state.visit);
+  if (!record) return;
+  record.count++;
+  /* the last ten, to stay well inside the 4 KB a cookie may hold; a finished visit is
+     never the one dropped while an unfinished one could go instead */
+  record.visits.push({ session: state.session, at: new Date().toISOString(), done: false });
+  while (record.visits.length > 10) {
+    const i = record.visits.findIndex(v => !v.done);
+    record.visits.splice(i === -1 || i === record.visits.length - 1 ? 0 : i, 1);
+  }
+  writeRecord(record);
+}
+
+function finishVisit() {
+  if (!record) return;
+  const v = record.visits.find(x => x.session === state.session);
+  if (v) v.done = true;
+  writeRecord(record);
+}
+
 function setUp() {
   const pid = param("pid");
-  state.pid = pid || (onJatos ? "jatos-" + jatos.studyResultId
-                              : "p-" + Math.random().toString(36).slice(2, 8));
+  const testing = !!(pid || param("cond") || param("src"));
+  const saved = testing ? null : readRecord();
+  state.pid = pid || (saved ? saved.pid : "p-" + randomId());
+  state.session = onJatos ? "jatos-" + jatos.studyResultId : "s-" + randomId();
 
-  /* With no condition in the link, assign one from the participant identifier, so that a
-     reload lands in the same arm rather than redrawing. */
+  /* With no condition in the link, the saved one is used, or one is drawn from the
+     participant identifier. */
   const c0 = param("cond");
   if (c0 && CONDITIONS[c0]) {
     state.cond = c0;
+  } else if (saved) {
+    state.cond = saved.cond;
   } else {
-    const arms = Object.keys(CONDITIONS);
-    state.cond = arms[Math.floor(rngFrom(state.pid + ":arm")() * arms.length)];
+    state.cond = DRAWN[Math.floor(rngFrom(state.pid + ":arm")() * DRAWN.length)];
     log("condition_drawn", { condition: state.cond });
   }
   applyCondition(state.cond);
@@ -1264,12 +1393,20 @@ function setUp() {
   const s0 = param("src");
   if (s0 && SOURCES[s0]) {
     state.source = s0;
+  } else if (saved) {
+    state.source = saved.source;
   } else {
     const labels = Object.keys(SOURCES);
     state.source = labels[Math.floor(rngFrom(state.pid + ":src")() * labels.length)];
     log("source_drawn", { source: state.source });
   }
   applySource(state.source);
+  if (!testing) {
+    record = saved || { pid: state.pid, cond: state.cond, source: state.source,
+                        count: 0, visits: [] };
+  }
+
+  buildOwnItems();   // here and not at load, because the order is seeded from the id
 
   /* Both of these were fixed, so every participant opened on the same drum pattern and
      met the suggestions in the same order. Drawn from the participant identifier, so a
@@ -1279,6 +1416,7 @@ function setUp() {
   }
   const drums = TRACKS.find(function (t) { return t.drum; });
   const opener = bankOrder[drums.id][0];
+  bankStart[drums.id] = 1;   // the opener counts as served; see bankStart
   state.notes[drums.id] = [0, 1, 2].map(function () { return new Uint8Array(STEPS); });
   for (const [st, lane] of opener.notes) state.notes[drums.id][lane][st] = 1;
   paintTrack(drums);
@@ -1316,7 +1454,8 @@ function setUp() {
 
 function payload() {
   return {
-    participant: state.pid, condition: state.cond, source: state.source, bpm: state.bpm,
+    participant: state.pid, session: state.session, visit: state.visit,
+    condition: state.cond, source: state.source, bpm: state.bpm,
     timbres: state.timbre, composition: snapshot(), events: state.log
   };
 }
@@ -1391,7 +1530,9 @@ const AGREE_LO = "completely disagree", AGREE_HI = "completely agree";
    be put to anyone in the Solo condition, and evaluation is asked instead with the
    two Ansani questions above the statements. Their agency scale reached only
    alpha = .59, and they ended up reporting the single control item rather than a
-   composite; all three are asked here so either can be reported.
+   composite; all three are asked here so either can be reported. Emotions,
+   connectedness and inspiration are not asked, and creativity is down to one item, so
+   that the battery stays on engagement, agency and authorship.
 
    Other people's loops: the ratings from Ansani et al. (2025), which took theirs in
    turn from Shank et al. (2023). Valence and arousal are left out.
@@ -1401,19 +1542,11 @@ const AGREE_LO = "completely disagree", AGREE_HI = "completely agree";
 
 const OWN_ITEMS = [
   ["engagement",    "I felt fully engaged in the activity of creating this song"],
-  ["emotions",      "This song helped me to express myself"],
-  ["emotions",      "The song evoked emotions in me"],
   ["agency",        "My input shaped the song"],
   ["agency",        "I had control over the outcome of the song"],
   ["agency",        "I feel I am the primary creator of this song"],
   ["creativity",    "I feel that I contributed creatively to the song"],
-  ["creativity",    "I was able to express myself creatively through composing this song"],
-  ["creativity",    "The process of creating this song inspired my creativity"],
-  ["authenticity",  "I would be proud to present this song as my own work"],
-  ["connectedness", "I felt connected to the song"],
-  ["connectedness", "If I played this song for others, they would feel connected to me"],
-  ["connectedness", "I would share this song with friends or family"],
-  ["inspiration",   "I am inspired to create more music after this experience"]
+  ["authenticity",  "I would be proud to present this song as my own work"]
 ];
 
 /* Evaluation is asked as two 100-point sliders rather than agreement statements,
@@ -1453,7 +1586,7 @@ const PIECE_DVS = [
 
 /* Asked at the end, so that nothing here colours how a participant answers about the
    song itself. Wording follows our dance study, with musical training in place of dance
-   training; none of it is required. */
+   training, apart from the musician item; none of it is required. */
 const BACKGROUND = [
   { id: "age",         q: "How old are you?", type: "number" },
   { id: "gender",      q: "What is your gender?", type: "select",
@@ -1464,11 +1597,11 @@ const BACKGROUND = [
   { id: "country",     q: "What country do you currently live in?", type: "text" },
   { id: "birth_country", q: "What country were you born in?", type: "text" },
   { id: "tongue",      q: "What is your mother tongue?", type: "text" },
-  { id: "training",    q: "Which best describes your level of musical training?",
-    type: "select",
-    options: ["No formal musical training", "Some musical training (beginner)",
-              "Intermediate musical training", "Advanced musical training",
-              "Professional or pre-professional musical training"] },
+  /* the single-item measure of musical sophistication from Zhang & Schubert (2019) */
+  { id: "musician",    q: "Which title best describes you?", type: "select",
+    options: ["Non-musician", "Music-loving non-musician", "Amateur musician",
+              "Serious amateur musician", "Semi-professional musician",
+              "Professional musician"] },
   { id: "training_years",
     q: "Approximately how many years of formal musical training have you completed?",
     type: "number" },
@@ -1703,6 +1836,7 @@ $("consent-box").addEventListener("change", function () {
 $("consent-next").addEventListener("click", () => {
   if (requireAll && !$("consent-box").checked) return;
   log("consent", { given: true });
+  startVisit();
   $("consent").classList.add("hidden");
   for (const id of ["compose-sec", "rack-sec", "prize-sec"]) {
     $(id).classList.remove("hidden");
@@ -1719,6 +1853,7 @@ $("background-next").addEventListener("click", () => {
   log("background", answers);
   const email = $("bg-email").value.trim();
   if (email) log("prize_contact", { email: email });
+  finishVisit();
   submit();
   $("background").classList.remove("show");
   progress(100, "Done");
@@ -1727,7 +1862,6 @@ $("background-next").addEventListener("click", () => {
 });
 
 buildOwnVas();
-buildOwnItems();
 buildPieceDvs();
 buildBackground();
 
